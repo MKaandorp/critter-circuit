@@ -4,6 +4,7 @@ import adapter from '@sveltejs/adapter-static';
 import { sveltekit } from '@sveltejs/kit/vite';
 
 export default defineConfig({
+	worker: { format: 'es' },
 	plugins: [
 		sveltekit({
 			compilerOptions: {
@@ -36,8 +37,14 @@ export default defineConfig({
 				test: {
 					name: 'server',
 					environment: 'node',
-					include: ['src/**/*.{test,spec}.{js,ts}'],
-					exclude: ['src/**/*.svelte.{test,spec}.{js,ts}']
+					include: [
+						'src/**/*.{test,spec}.{js,ts}',
+						'packages/**/*.test.ts',
+						'apps/**/*.test.ts',
+						'tests/**/*.test.ts'
+					],
+					exclude: ['src/**/*.svelte.{test,spec}.{js,ts}'],
+					testTimeout: 120000
 				}
 			}
 		]

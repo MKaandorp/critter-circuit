@@ -37,8 +37,16 @@ export default defineConfig(
 		}
 	},
 	{
-		// Override or add rule settings here, such as:
-		// 'svelte/button-has-type': 'error'
-		rules: {}
+		// Brains are sandboxed scripts with implicit globals, not project modules.
+		ignores: ['examples/brains/*.js']
+	},
+	{
+		// Tests parse JSON from the CLI and the page; strict any-checks add noise there.
+		files: ['**/*.test.ts', '**/*.e2e.ts'],
+		rules: {
+			'@typescript-eslint/no-unsafe-assignment': 'off',
+			'@typescript-eslint/no-unsafe-member-access': 'off',
+			'@typescript-eslint/no-unsafe-argument': 'off'
+		}
 	}
 );

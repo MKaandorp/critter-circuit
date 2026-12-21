@@ -2,10 +2,15 @@
 	"extends": "$app/tsconfig",
 	"compilerOptions": {
 		"strict": true,
+		"erasableSyntaxOnly": true,
 		"types": ["$app/types", "node"]
 	},
 	"include": [
 		"src",
+		"packages",
+		"apps",
+		"tests",
+		"examples/**/*.ts",
 		"vite.config.ts",
 		"prettier.config.js",
 		"eslint.config.js",
