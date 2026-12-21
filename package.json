@@ -3,6 +3,9 @@
 	"version": "0.0.1",
 	"private": true,
 	"type": "module",
+	"bin": {
+		"creature": "./apps/cli/creature.ts"
+	},
 	"imports": {
 		"#lib": "./src/lib/index.js",
 		"#lib/*": "./src/lib/*"
@@ -18,7 +21,8 @@
 		"format": "prettier --write .",
 		"test:unit": "vitest",
 		"test": "pnpm run test:unit --run && pnpm run test:e2e",
-		"test:e2e": "playwright install && playwright test"
+		"test:e2e": "playwright install && playwright test",
+		"creature": "node --disable-warning=ExperimentalWarning apps/cli/creature.ts"
 	},
 	"devDependencies": {
 		"@eslint/js": "^10.0.1",

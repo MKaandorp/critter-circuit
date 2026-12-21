@@ -1,0 +1,3 @@
+#!/bin/sh
+# Critter Circuit CLI. Runs TypeScript sources directly with Node's built-in type stripping.
+exec node --disable-warning=ExperimentalWarning "$(dirname "$0")/apps/cli/creature.ts" "$@"

@@ -1,0 +1,112 @@
+import { describe, expect, it } from 'vitest';
+import { execFileSync, spawnSync } from 'node:child_process';
+import { mkdtempSync, writeFileSync, readFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { creaturePreset, worldPreset } from '../../packages/challenges/index.ts';
+import {
+	encodeChallenge,
+	extractBrain,
+	sameChallenge
+} from '../../packages/serialization/index.ts';
+import { evaluateBrain } from '../../packages/simulation/index.ts';
+
+const ROOT = join(import.meta.dirname, '..', '..');
+const CLI = join(ROOT, 'apps', 'cli', 'creature.ts');
+const run = (args: string[], input?: string) =>
+	spawnSync(process.execPath, ['--disable-warning=ExperimentalWarning', CLI, ...args], {
+		encoding: 'utf8',
+		input,
+		cwd: ROOT
+	});
+
+const challenge = { world: worldPreset('flat'), creature: creaturePreset('pebble') };
+const URL = encodeChallenge(challenge, 'https://example.com/');
+const dir = mkdtempSync(join(tmpdir(), 'critter-cli-'));
+const brainPath = join(dir, 'brain.js');
+const BRAIN =
+	'function think(s) { var o = []; for (var i = 0; i < 8; i++) o.push(Math.sin(s.t * 5 + i)); return o; }\n';
+writeFileSync(brainPath, BRAIN);
+
+describe('creature CLI', () => {
+	it('inspects a challenge as JSON with everything an agent needs', () => {
+		const r = run(['inspect', URL, '--json']);
+		expect(r.status).toBe(0);
+		const j = JSON.parse(r.stdout);
+		expect(j.objective.type).toBe('forward');
+		expect(j.actuators).toHaveLength(8);
+		expect(j.sensors.a).toHaveLength(8);
+		expect(j.creature.bodies[0].name).toBe('torso');
+		expect(j.limits.brainCompressedBytes).toBe(2048);
+		expect(j.simulation.physicsHz).toBe(120);
+	});
+
+	it('evaluates a brain with the same score as the API', async () => {
+		const r = run(['evaluate', URL, brainPath, '--json']);
+		expect(r.status).toBe(0);
+		const j = JSON.parse(r.stdout);
+		const api = await evaluateBrain(challenge, BRAIN);
+		expect(j.score).toBeCloseTo(api.score, 4);
+		expect(j.status).toBe('ok');
+	});
+
+	it('shares, extracts and re-evaluates a solution URL', () => {
+		const shared = run(['share', URL, brainPath]);
+		expect(shared.status).toBe(0);
+		const solution = shared.stdout.trim();
+		expect(solution.startsWith('https://example.com/#/1/')).toBe(true);
+		expect(sameChallenge(solution, URL)).toBe(true);
+		expect(extractBrain(solution)).toBe(BRAIN);
+		const extracted = run(['extract', solution]);
+		expect(extracted.stdout).toBe(BRAIN);
+		const ev = run(['evaluate', solution, '--json']);
+		expect(JSON.parse(ev.stdout).status).toBe('ok');
+	});
+
+	it('compiles TypeScript brains', () => {
+		const ts = join(dir, 'brain.ts');
+		writeFileSync(
+			ts,
+			'export function think(s: { t: number }): number[] { const x: number = Math.sin(s.t); return [x]; }\n'
+		);
+		const r = run(['evaluate', URL, ts, '--json']);
+		expect(JSON.parse(r.stdout).status).toBe('ok');
+	});
+
+	it('writes telemetry', () => {
+		const file = join(dir, 't.json');
+		const r = run(['evaluate', URL, brainPath, '--telemetry-file', file, '--json']);
+		expect(r.status).toBe(0);
+		const t = JSON.parse(readFileSync(file, 'utf8'));
+		expect(t.t).toHaveLength(300);
+		expect(t.commands[0]).toHaveLength(8);
+	});
+
+	it('reads brains from stdin', () => {
+		const r = run(['evaluate', URL, '-', '--json'], BRAIN);
+		expect(JSON.parse(r.stdout).status).toBe('ok');
+	});
+
+	it('reports helpful errors with non-zero exit codes', () => {
+		const bad = run(['inspect', 'https://example.com/#/1/zzzz/yyyy']);
+		expect(bad.status).toBe(1);
+		expect(bad.stderr).toMatch(/world segment/);
+		const syntax = join(dir, 'bad.js');
+		writeFileSync(syntax, 'function think( {');
+		const r = run(['evaluate', URL, syntax, '--json']);
+		expect(r.status).toBe(1);
+		expect(JSON.parse(r.stdout).error.kind).toBe('syntax');
+		expect(run(['nope']).status).toBe(2);
+	});
+
+	it('lists built-in challenges as self-contained URLs', () => {
+		const out = execFileSync(
+			process.execPath,
+			['--disable-warning=ExperimentalWarning', CLI, 'challenges', '--json'],
+			{ encoding: 'utf8' }
+		);
+		const list = JSON.parse(out) as { url: string }[];
+		expect(list).toHaveLength(9);
+		for (const x of list) expect(x.url).toMatch(/#\/1\/[\w-]+\/[\w-]+$/);
+	});
+});
