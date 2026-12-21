@@ -1,0 +1,154 @@
+<script lang="ts">
+	import { T, useTask, useThrelte } from '@threlte/core';
+	import * as THREE from 'three';
+	import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
+	import type { App } from '../app.svelte.ts';
+	import { CreatureView } from '../render/creature.ts';
+	import { WorldView } from '../render/world.ts';
+	import { spawnPoses } from '../../../packages/simulation/build.ts';
+
+	let { app }: { app: App } = $props();
+
+	const { dom, scene } = useThrelte();
+
+	let camera = $state.raw<THREE.PerspectiveCamera>();
+	let worldView = $state.raw<WorldView>();
+	let creatureView = $state.raw<CreatureView>();
+	let ghostView = $state.raw<CreatureView>();
+	let controls: OrbitControls | undefined;
+
+	const focus = new THREE.Vector3();
+	const prevFocus = new THREE.Vector3();
+	const tmp = new THREE.Vector3();
+	const CAMERA_OFFSET = new THREE.Vector3(-1.1, 0.75, 1.5);
+
+	$effect(() => {
+		const w = new WorldView(app.world);
+		worldView = w;
+		scene.background = new THREE.Color(app.world.sky);
+		scene.fog = new THREE.Fog(app.world.sky, 14, 45);
+		return () => w.dispose();
+	});
+
+	$effect(() => {
+		const c = new CreatureView(app.creature);
+		c.setPoses(spawnPoses({ world: app.world, creature: app.creature }).poses);
+		creatureView = c;
+		return () => c.dispose();
+	});
+
+	$effect(() => {
+		if (!app.ghost?.result?.replay) {
+			ghostView = undefined;
+			return;
+		}
+		const g = new CreatureView(app.creature, { ghost: true });
+		ghostView = g;
+		return () => g.dispose();
+	});
+
+	$effect(() => {
+		if (!camera) return;
+		const c = new OrbitControls(camera, dom);
+		c.enableDamping = true;
+		c.dampingFactor = 0.08;
+		c.maxPolarAngle = Math.PI * 0.49;
+		c.minDistance = 0.4;
+		c.maxDistance = 25;
+		controls = c;
+		return () => {
+			c.dispose();
+			controls = undefined;
+		};
+	});
+
+	function resetCamera() {
+		if (!camera || !controls || !creatureView) return;
+		focus.copy(creatureView.com);
+		prevFocus.copy(focus);
+		camera.position.copy(focus).add(CAMERA_OFFSET);
+		controls.target.copy(focus);
+		controls.update();
+	}
+
+	$effect(() => {
+		void app.cameraResetToken;
+		void creatureView;
+		void camera;
+		resetCamera();
+	});
+
+	let sun = $state.raw<THREE.DirectionalLight>();
+
+	useTask((delta) => {
+		const result = app.result;
+		const replay = result?.replay;
+		if (app.playing && replay) {
+			const next = app.time + delta * app.speed;
+			if (next >= app.duration) {
+				app.time = app.duration;
+				app.playing = false;
+			} else app.time = next;
+		}
+		if (creatureView) {
+			if (replay) creatureView.setTime(replay, app.time);
+			creatureView.wobble(delta);
+		}
+		const ghostReplay = app.ghost?.result?.replay;
+		if (ghostView && ghostReplay) {
+			ghostView.setTime(ghostReplay, app.time);
+			ghostView.wobble(delta);
+		}
+		if (creatureView && camera && controls) {
+			if (app.camera === 'follow') {
+				const k = 1 - Math.exp(-delta * 3);
+				focus.lerp(creatureView.com, k);
+				tmp.copy(focus).sub(prevFocus);
+				camera.position.add(tmp);
+				controls.target.add(tmp);
+				prevFocus.copy(focus);
+			}
+			controls.update();
+		}
+		if (sun && creatureView) {
+			sun.position.copy(creatureView.com).add(tmp.set(2.5, 6, 2));
+			sun.target.position.copy(creatureView.com);
+			sun.target.updateMatrixWorld();
+		}
+	});
+</script>
+
+<T.PerspectiveCamera
+	makeDefault
+	fov={42}
+	near={0.05}
+	far={120}
+	position={[-1.1, 1, 1.5]}
+	bind:ref={camera}
+/>
+
+<T.HemisphereLight args={['#ffffff', '#b7d8a8', 1.6]} />
+<T.DirectionalLight
+	bind:ref={sun}
+	intensity={2.2}
+	castShadow
+	shadow.mapSize={[2048, 2048]}
+	shadow.camera.left={-4}
+	shadow.camera.right={4}
+	shadow.camera.top={4}
+	shadow.camera.bottom={-4}
+	shadow.camera.near={0.5}
+	shadow.camera.far={20}
+	shadow.bias={-0.0004}
+	shadow.radius={4}
+/>
+
+{#if worldView}
+	<T is={worldView.group} />
+{/if}
+{#if creatureView}
+	<T is={creatureView.group} />
+{/if}
+{#if ghostView}
+	<T is={ghostView.group} />
+{/if}
