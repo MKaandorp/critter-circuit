@@ -3,15 +3,10 @@
 Only the final brain has to fit in a URL. Everything you use to find it
 (search scripts, parameter files, notebooks) can be as large as you like.
 
-## The built-in search
-
-`creature optimize "<url>" brain.js --seconds 30 --out best.js` hill-climbs the
-numbers in a `var P = [1.2, 0.6, 0.8];` line of your brain, on all CPU cores.
-Use it to compare ideas quickly; write your own script when you need a
-different search. Without a clone, import the API below from the standalone
-`creature.mjs` instead of `packages/`.
-
 ## The in-process API
+
+Without a clone, import the same functions from the standalone
+`creature.mjs` instead of `packages/`.
 
 Spawning the CLI for every experiment costs ~60 ms of start-up (WASM
 initialization) on top of each evaluation. For search loops, import the

@@ -102,7 +102,7 @@ test('gives AI assistants everything they need to compete', async ({ page, reque
 	expect(await guide.text()).toContain('# Brain API');
 	const cli = await request.get(/http\S+creature\.mjs/.exec(prompt)![0]);
 	expect(cli.ok()).toBe(true);
-	expect(await cli.text()).toContain('creature optimize');
+	expect(await cli.text()).toContain('creature evaluate');
 });
 
 test('explains malformed URLs', async ({ page }) => {

@@ -16,7 +16,6 @@
 <pre>node creature.mjs inspect "&lt;url&gt;"
 node creature.mjs evaluate "&lt;url&gt;" brain.js --json
 node creature.mjs evaluate "&lt;url&gt;" brain.js --telemetry
-node creature.mjs optimize "&lt;url&gt;" brain.js --seconds 30
 node creature.mjs share "&lt;url&gt;" brain.js</pre>
 <p>
 	It runs exactly the same physics and sandbox as this page, so scores match. Search scripts can

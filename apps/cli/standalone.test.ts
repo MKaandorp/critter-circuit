@@ -1,17 +1,16 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 import { spawnSync } from 'node:child_process';
-import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { creaturePreset, worldPreset } from '../../packages/challenges/index.ts';
 import { decodeUrl, encodeChallenge } from '../../packages/serialization/index.ts';
 import { evaluateBrain } from '../../packages/simulation/index.ts';
-import { findParams } from './optimize.ts';
 
 const challenge = { world: worldPreset('flat'), creature: creaturePreset('pebble') };
 const URL = encodeChallenge(challenge, 'https://example.com/');
 const BRAIN =
-	'var P = [6, 1];\nfunction think(s) { var o = []; for (var i = 0; i < 8; i++) o.push(Math.sin(s.t * P[0] + i * P[1])); return o; }\n';
+	'function think(s) { var o = []; for (var i = 0; i < 8; i++) o.push(Math.sin(s.t * 6 + i)); return o; }\n';
 
 // Outside the repository, so nothing can resolve from node_modules.
 const dir = mkdtempSync(join(tmpdir(), 'critter-standalone-'));
@@ -29,25 +28,14 @@ describe('standalone creature.mjs', () => {
 		writeFileSync(join(dir, 'brain.js'), BRAIN);
 	});
 
-	it('optimizes a brain and returns a solution URL with the reported score', async () => {
-		const r = node(
-			'creature.mjs',
-			'optimize',
-			URL,
-			'brain.js',
-			'--seconds',
-			'1',
-			'--workers',
-			'2',
-			'--json'
+	it('evaluates a brain and shares it as a solution URL', async () => {
+		const evaluated = JSON.parse(
+			node('creature.mjs', 'evaluate', URL, 'brain.js', '--json').stdout
 		);
-		expect(r.stderr).not.toContain('error');
-		const j = JSON.parse(r.stdout);
-		expect(j.score).toBeGreaterThanOrEqual(j.startScore);
-		expect(j.startScore).toBeCloseTo((await evaluateBrain(challenge, BRAIN)).score, 4);
-		const solution = decodeUrl(j.url);
-		expect(solution.brain).toBe(readFileSync(join(dir, 'brain.best.js'), 'utf8'));
-		expect((await evaluateBrain(challenge, solution.brain!)).score).toBeCloseTo(j.score, 4);
+		expect(evaluated.score).toBeCloseTo((await evaluateBrain(challenge, BRAIN)).score, 4);
+		const shared = node('creature.mjs', 'share', URL, 'brain.js');
+		expect(shared.status).toBe(0);
+		expect(decodeUrl(shared.stdout.trim()).brain).toBe(BRAIN);
 	});
 
 	it('works as a library for search scripts', async () => {
@@ -63,26 +51,5 @@ describe('standalone creature.mjs', () => {
 		const r = node('search.mjs');
 		expect(r.stderr).toBe('');
 		expect(Number(r.stdout)).toBe((await evaluateBrain(challenge, BRAIN)).score);
-	});
-
-	it('explains what a brain needs before it can be optimized', () => {
-		writeFileSync(join(dir, 'fixed.js'), 'function think() { return [0]; }');
-		const r = node('creature.mjs', 'optimize', URL, 'fixed.js');
-		expect(r.status).toBe(2);
-		expect(r.stderr).toContain('var P = [');
-	});
-});
-
-describe('findParams', () => {
-	it('replaces only the numbers', () => {
-		const t = findParams('let P = [1, -2.5,\n 3e-1,]; think = 1;')!;
-		expect(t.values).toEqual([1, -2.5, 0.3]);
-		expect(t.render([4, 5, 6])).toBe('let P = [4, 5, 6]; think = 1;');
-	});
-
-	it('rejects missing or non-numeric parameters', () => {
-		expect(findParams('function think() {}')).toBeNull();
-		expect(findParams('var P = [1, x];')).toBeNull();
-		expect(findParams('var P = [];')).toBeNull();
 	});
 });

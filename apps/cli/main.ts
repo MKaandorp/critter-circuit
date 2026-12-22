@@ -27,9 +27,7 @@ import {
 	buildWorld,
 	type EvaluationResult
 } from '../../packages/simulation/index.ts';
-import { createEvaluatorPool } from '../../packages/simulation/pool.ts';
 import { formatInspect, inspectChallenge } from './inspect.ts';
-import { findParams, searchParams } from './optimize.ts';
 
 const HELP = `creature - Critter Circuit CLI (offline; URLs are decoded locally)
 
@@ -37,7 +35,6 @@ Usage:
   creature inspect  <challenge-url> [--json]
   creature evaluate <challenge-url> <brain.js|brain.ts> [--json] [--telemetry] [--telemetry-file out.json]
   creature evaluate <solution-url> [--json] [--telemetry]
-  creature optimize <challenge-url> <brain.js> [--seconds 30] [--out brain.best.js] [--workers N] [--json]
   creature share    <challenge-url> <brain.js|brain.ts> [--json] [--base https://site/]
   creature extract  <solution-url>            (prints the brain source to stdout)
   creature benchmark <challenge-url> <brain.js> [--runs N] [--json]
@@ -48,7 +45,6 @@ Usage:
 Notes:
   - Pass "-" as the brain path to read the brain from stdin.
   - .ts brains are transpiled to JavaScript (types stripped) before evaluation and sharing.
-  - optimize tunes the numbers in a "var P = [1.5, 0.3, ...];" line of your brain, on all CPU cores.
   - --telemetry adds per-tick traces (time, centre of mass, commands, joint angles, contacts).
   - Exit code: 0 success, 1 invalid input or brain error, 2 usage error.
 `;
@@ -61,17 +57,7 @@ interface Args {
 function parseArgs(argv: string[]): Args {
 	const positional: string[] = [];
 	const flags: Record<string, string | boolean> = {};
-	const valued = new Set([
-		'telemetry-file',
-		'base',
-		'runs',
-		'world',
-		'creature',
-		'replay-file',
-		'seconds',
-		'out',
-		'workers'
-	]);
+	const valued = new Set(['telemetry-file', 'base', 'runs', 'world', 'creature', 'replay-file']);
 	for (let i = 0; i < argv.length; i++) {
 		const a = argv[i];
 		if (a.startsWith('--')) {
@@ -266,68 +252,6 @@ async function cmdEvaluate(args: Args) {
 	if (r.status === 'brain-error') process.exitCode = 1;
 }
 
-function positive(args: Args, name: string): number | undefined {
-	const raw = args.flags[name];
-	if (raw === undefined) return undefined;
-	const value = Number(raw);
-	if (!(value > 0) || !Number.isFinite(value))
-		throw new UsageError(`--${name} must be a positive number`);
-	return value;
-}
-
-async function cmdOptimize(args: Args) {
-	const { decoded, brain, url } = await resolveSolution(args);
-	const seconds = positive(args, 'seconds') ?? 30;
-	const workers = positive(args, 'workers');
-	const outFile = typeof args.flags.out === 'string' ? args.flags.out : 'brain.best.js';
-	const tunable = findParams(brain);
-	if (!tunable)
-		throw new UsageError(
-			'no tunable parameters: declare them in the brain as "var P = [1.5, 0.3];" (plain numbers only) and use P[0], P[1], ...'
-		);
-	const pool = await createEvaluatorPool(decoded, {
-		workers: workers && Math.ceil(workers)
-	});
-	const result = await searchParams(tunable, {
-		evaluateBatch: (sources) => pool.evaluateBatch(sources),
-		batchSize: Math.max(8, pool.size * 2),
-		seconds,
-		onProgress: (p) =>
-			process.stderr.write(
-				`${p.seconds.toFixed(0)}s: best ${round(p.score)} m (${p.evaluations} evaluations)\n`
-			)
-	}).finally(() => pool.dispose());
-	writeFileSync(outFile, result.source);
-	const seg = parseUrl(url);
-	const solution = replaceBrain(
-		`${baseOf(url, args.flags)}#/${seg.version}/${seg.world}/${seg.creature}`,
-		result.source
-	);
-	const size = brainSize(result.source);
-	const payload = {
-		startScore: round(result.startScore),
-		score: round(result.score),
-		evaluations: result.evaluations,
-		brainFile: outFile,
-		brainBytes: size.bytes,
-		brainBytesLimit: size.limit,
-		url: solution
-	};
-	if (size.bytes > size.limit) {
-		process.stderr.write(
-			`warning: brain is ${size.bytes} bytes compressed, over the ${size.limit}-byte URL budget; the website will reject it\n`
-		);
-		process.exitCode = 1;
-	}
-	if (args.flags.json) json(payload);
-	else {
-		out(
-			`score ${payload.startScore} -> ${payload.score} m after ${result.evaluations} evaluations; saved to ${outFile}`
-		);
-		out(solution);
-	}
-}
-
 async function cmdShare(args: Args) {
 	const url = needUrl(args);
 	const path = args.positional[1];
@@ -497,7 +421,6 @@ const COMMANDS: Record<string, (a: Args) => Promise<void> | void> = {
 	inspect: cmdInspect,
 	evaluate: cmdEvaluate,
 	eval: cmdEvaluate,
-	optimize: cmdOptimize,
 	share: cmdShare,
 	extract: cmdExtract,
 	benchmark: cmdBenchmark,

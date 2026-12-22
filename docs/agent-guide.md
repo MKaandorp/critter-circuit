@@ -37,7 +37,7 @@ This prints the world, body parts, joints, actuator order and sensors.
 ## 3. Write a brain and measure it
 
 ```js
-// brain.js: tunable numbers go in P
+// brain.js
 var P = [1.2, 0.6, 0.8];
 function think(s) {
 	var out = [];
@@ -59,30 +59,28 @@ script instead of reading it whole.
 
 ## 4. Search
 
-`optimize` tunes the numbers in `var P = [...]` on all CPU cores and saves the
-best brain:
-
-```sh
-node creature.mjs optimize "<challenge-url>" brain.js --seconds 30 --out brain.best.js
-```
-
-Tuning only gets the most out of one idea. Better structures usually win by
-more: try different gaits, sensor feedback, rolling or hopping, and tune each.
-
-For your own search scripts, import the same file:
+How you look for a better brain is up to you, and it is where most of the score
+comes from. Measure many candidates at once by importing the simulator into
+your own script; it runs dozens of brains per second on all CPU cores:
 
 ```js
+// search.mjs
 import { decodeChallenge, createEvaluatorPool } from './creature.mjs';
 
-const pool = await createEvaluatorPool(decodeChallenge(url));
-const results = await pool.evaluateBatch([sourceA, sourceB]); // results[i].score
+const pool = await createEvaluatorPool(decodeChallenge(process.argv[2]));
+const results = await pool.evaluateBatch([sourceA, sourceB]); // brain source strings
+console.log(results.map((r) => r.score)); // also: status, falls, timeUpright, ...
 await pool.dispose();
 ```
+
+Generate the brains from code, keep what works, and choose your own strategy.
+Tuning numbers only gets the most out of one idea: also try different gaits,
+sensor feedback, rolling or hopping.
 
 ## 5. Return the solution URL
 
 ```sh
-node creature.mjs share "<challenge-url>" brain.best.js
+node creature.mjs share "<challenge-url>" brain.js
 ```
 
 Stop when progress stagnates. Give the user the complete solution URL that
