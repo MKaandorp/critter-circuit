@@ -253,6 +253,25 @@ export class CreatureView {
 		this.tagPlaced = true;
 	}
 
+	/** Distance from the centre of mass to the outermost part, and the height of the lowest point. */
+	extent(): { radius: number; feet: number } {
+		let radius = 0;
+		let feet = Infinity;
+		this.bodies.forEach((o, i) => {
+			const b = this.def.bodies[i];
+			const size =
+				b.shape === 'sphere'
+					? b.size[0]
+					: b.shape === 'capsule'
+						? b.size[0] + b.size[1] / 2
+						: Math.hypot(...b.size) / 2;
+			radius = Math.max(radius, o.position.distanceTo(this.com) + size);
+			// Every shape reaches as far down as up.
+			feet = Math.min(feet, o.position.y - reachUp(b, o.quaternion));
+		});
+		return { radius, feet };
+	}
+
 	/** Apply recorded transforms at time t (seconds), interpolating between frames. */
 	setTime(replay: Replay, t: number) {
 		const f = Math.max(0, Math.min(replay.frames - 1, t / replay.dt));

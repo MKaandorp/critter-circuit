@@ -142,6 +142,11 @@
 			prevFocus.copy(focus);
 			controls.update();
 		}
+		if (view && worldView) {
+			const { radius, feet } = view.extent();
+			// With some room around it, to see where it is going.
+			worldView.keepVisible(view.com, radius * 1.3, feet);
+		}
 		if (sun && view) {
 			sun.position.copy(view.com).add(tmp.set(2.5, 6, 2));
 			sun.target.position.copy(view.com);

@@ -27,10 +27,73 @@ function labelTexture(text: string, color = '#3a3550'): THREE.CanvasTexture {
 	return t;
 }
 
+/** Where the camera should be able to see something, whatever is in between. */
+interface Window {
+	seenAt: { value: THREE.Vector3 };
+	seenRadius: { value: number };
+	/** Lowest point of what is seen: the floor below it stays solid. */
+	seenFeet: { value: number };
+}
+
+/**
+ * Gives a material a round see-through window with a soft edge, wherever it is
+ * between the camera and `seenAt`. Shadows are not affected.
+ */
+function addWindow(material: THREE.Material, uniforms: Window) {
+	material.onBeforeCompile = (shader) => {
+		Object.assign(shader.uniforms, uniforms);
+		shader.vertexShader = shader.vertexShader
+			.replace(
+				'#include <common>',
+				`#include <common>
+				varying vec3 vPlace;
+				varying float vUpward;`
+			)
+			.replace(
+				'#include <project_vertex>',
+				`#include <project_vertex>
+				vPlace = (modelMatrix * vec4(transformed, 1.0)).xyz;
+				vUpward = (mat3(modelMatrix) * objectNormal).y;`
+			);
+		shader.fragmentShader = shader.fragmentShader
+			.replace(
+				'#include <common>',
+				`#include <common>
+				uniform vec3 seenAt;
+				uniform float seenRadius;
+				uniform float seenFeet;
+				varying vec3 vPlace;
+				varying float vUpward;`
+			)
+			.replace(
+				'#include <clipping_planes_fragment>',
+				`#include <clipping_planes_fragment>
+				vec3 toSeen = seenAt - cameraPosition;
+				vec3 toHere = vPlace - cameraPosition;
+				// 0 at the camera, 1 at what should be seen.
+				float along = dot(toHere, toSeen) / dot(toSeen, toSeen);
+				// Slopes and stairs rise a little above the feet, but are still the floor.
+				float rise = vUpward > 0.5 ? 0.35 * distance(vPlace.xz, seenAt.xz) : 0.0;
+				if (along > 0.0 && along < 1.0 && vPlace.y > seenFeet + 0.02 + rise) {
+					float size = seenRadius * along;
+					float solid = smoothstep(size, size * 1.4, length(toHere - toSeen * along));
+					// Leaving out pixels in a fine pattern looks see-through, without sorting.
+					float grain = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
+					if (grain >= solid) discard;
+				}`
+			);
+	};
+}
+
 export class WorldView {
 	readonly group = new THREE.Group();
 	private disposables: { dispose(): void }[] = [];
 	private raycastTargets: THREE.Object3D[] = [];
+	private window: Window = {
+		seenAt: { value: new THREE.Vector3() },
+		seenRadius: { value: 0 },
+		seenFeet: { value: 0 }
+	};
 
 	constructor(world: WorldDef) {
 		const boxes = buildStaticBoxes(world);
@@ -43,6 +106,7 @@ export class WorldView {
 					? new RoundedBoxGeometry(w, h, d, 2, Math.min(w, h, d) * 0.15)
 					: new THREE.BoxGeometry(w, h, d);
 			const mat = new THREE.MeshStandardMaterial({ color: b.color, roughness: 0.9, metalness: 0 });
+			addWindow(mat, this.window);
 			const mesh = new THREE.Mesh(geo, mat);
 			mesh.position.set(b.pos[0], b.pos[1], b.pos[2]);
 			mesh.quaternion.set(b.rot[0], b.rot[1], b.rot[2], b.rot[3]);
@@ -54,6 +118,13 @@ export class WorldView {
 		}
 		this.group.updateMatrixWorld(true);
 		this.addMarkers(world);
+	}
+
+	/** Keeps something visible from the camera, also behind walls and under roofs. */
+	keepVisible(at: THREE.Vector3, radius: number, feet: number) {
+		this.window.seenAt.value.copy(at);
+		this.window.seenRadius.value = radius;
+		this.window.seenFeet.value = feet;
 	}
 
 	/** Height of the top surface at (x, z), found by raycasting the visual boxes. */

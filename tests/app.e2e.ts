@@ -427,3 +427,41 @@ test('races critters that were made for other courses', async ({ page }) => {
 	await expect.poll(() => browserScore(page)).toBe(score);
 	expect(errors).toEqual([]);
 });
+
+test('keeps the critter visible behind a wall', async ({ page }) => {
+	const creature = creaturePreset('quadruped');
+	const wall = { type: 'box', pos: [0, 0.5, 0.7], size: [6, 1, 0.1], color: '#888888' };
+	const world = normalizeWorld({ obstacles: [wall], sim: { duration: 1 } });
+	await page.goto('/' + hashOf(encodeSolution({ world, creature }, SINE, '')));
+	await browserScore(page);
+	await page.getByLabel('Timeline').fill('0');
+	const { color } = critterIdentity(creature, SINE);
+	/** Pixels in the critter's main colour, in light or shade. */
+	const visible = async () => {
+		const image = (await page.locator('canvas').screenshot()).toString('base64');
+		return page.evaluate(
+			async ([image, color]) => {
+				const hue = (r: number, g: number, b: number) =>
+					(Math.atan2(Math.sqrt(3) * (g - b), 2 * r - g - b) * 180) / Math.PI;
+				const wanted = hue(
+					...([1, 3, 5].map((i) => parseInt(color.slice(i, i + 2), 16)) as [number, number, number])
+				);
+				const img = await createImageBitmap(
+					await (await fetch(`data:image/png;base64,${image}`)).blob()
+				);
+				const g = new OffscreenCanvas(img.width, img.height).getContext('2d')!;
+				g.drawImage(img, 0, 0);
+				const { data } = g.getImageData(0, 0, img.width, img.height);
+				let count = 0;
+				for (let i = 0; i < data.length; i += 4) {
+					const [r, gr, b] = data.slice(i, i + 3);
+					const off = Math.abs(((hue(r, gr, b) - wanted + 540) % 360) - 180);
+					if (off < 12 && Math.max(r, gr, b) - Math.min(r, gr, b) > 60) count++;
+				}
+				return count;
+			},
+			[image, color]
+		);
+	};
+	await expect.poll(visible, { timeout: 20_000 }).toBeGreaterThan(5000);
+});
