@@ -114,26 +114,34 @@ test('gives AI assistants everything they need to compete', async ({ page, reque
 	expect(await cli.text()).toContain('creature evaluate');
 });
 
-test('makes a prompt for building a course from the wishes of a player', async ({
-	page,
-	request
-}) => {
-	await page.goto('/');
-	await browserScore(page);
-	await page.context().grantPermissions(['clipboard-read', 'clipboard-write']);
-	await page.getByRole('button', { name: 'Course', exact: true }).click();
-	await page.getByTestId('course-wishes').fill('A bridge over a "wide" gap & some ice');
-	await page.getByTestId('copy-course-prompt').click();
-	await expect(page.getByText('Prompt copied')).toBeVisible();
-	const prompt = await page.evaluate(() => navigator.clipboard.readText());
-	expect(prompt).toContain('A bridge over a "wide" gap & some ice');
-	expect(decodeUrl(/^http\S+#\S+$/m.exec(prompt)![0]).creature).toEqual(
-		creaturePreset('quadruped')
-	);
-	const guide = await (await request.get(/http\S+courses\.txt/.exec(prompt)![0])).text();
-	expect(guide).toContain('### Obstacles');
-	expect(guide).not.toContain('## Creature');
-});
+for (const [kind, guideFile, present, absent] of [
+	['Course', 'courses.txt', '### Obstacles', '## Creature'],
+	['Critter', 'critters.txt', '## Creature', '### Obstacles']
+]) {
+	test(`makes a prompt for building a ${kind} from the wishes of a player`, async ({
+		page,
+		request
+	}) => {
+		await page.goto('/');
+		await browserScore(page);
+		await page.context().grantPermissions(['clipboard-read', 'clipboard-write']);
+		await page.getByRole('button', { name: 'Create', exact: true }).click();
+		await page.getByRole('button', { name: kind, exact: true }).click();
+		await page.getByTestId('wishes').fill('Something "wide" & a bit icy');
+		await page.getByTestId('copy-create-prompt').click();
+		await expect(page.getByText('Prompt copied')).toBeVisible();
+		const prompt = await page.evaluate(() => navigator.clipboard.readText());
+		expect(prompt).toContain('Something "wide" & a bit icy');
+		expect(prompt).toContain(`creature.mjs ${kind.toLowerCase()} `);
+		expect(decodeUrl(/^http\S+#\S+$/m.exec(prompt)![0]).creature).toEqual(
+			creaturePreset('quadruped')
+		);
+		const link = prompt.split(/\s+/).find((word) => word.endsWith(guideFile))!;
+		const guide = await (await request.get(link)).text();
+		expect(guide).toContain(`\n${present}\n`);
+		expect(guide).not.toContain(`\n${absent}\n`);
+	});
+}
 
 test('opens a course made by an assistant', async ({ page }) => {
 	const world = normalizeWorld({

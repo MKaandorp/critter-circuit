@@ -148,4 +148,23 @@ describe('creature CLI', () => {
 		expect(big.stderr).toContain('over the 512-byte limit');
 		expect(big.stdout).not.toContain('#/1/');
 	});
+
+	it('checks a critter, draws it and returns its URL', () => {
+		const file = join(dir, 'critter.json');
+		const image = join(dir, 'critter.png');
+		const definition = run(['critter', URL, '--definition']).stdout;
+		writeFileSync(file, definition);
+		const r = run(['critter', file, '--world', URL, '--image', image, '--json']);
+		expect(r.stderr).toBe('');
+		const j = JSON.parse(r.stdout);
+		expect(j.url).toBe(URL);
+		expect(j.joints).toHaveLength(8);
+		expect(readFileSync(image).subarray(1, 4).toString()).toBe('PNG');
+
+		writeFileSync(file, definition.replace('"parent": 0', '"parent": 23'));
+		const bad = run(['critter', file]);
+		expect(bad.status).toBe(1);
+		expect(bad.stderr).toContain('creature.joints[0].parent');
+		expect(bad.stdout).toBe('');
+	});
 });

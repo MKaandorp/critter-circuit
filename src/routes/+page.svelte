@@ -7,12 +7,12 @@
 	import SizeMeter from '../lib/components/SizeMeter.svelte';
 	import ApiReference from '../lib/components/ApiReference.svelte';
 	import CliHelp from '../lib/components/CliHelp.svelte';
-	import CourseCreator from '../lib/components/CourseCreator.svelte';
+	import Creator from '../lib/components/Creator.svelte';
 	import { speciesName } from '../../packages/identity/index.ts';
 	import { CREATURES, WORLDS } from '../../packages/challenges/index.ts';
 
 	const app = new App();
-	let tab = $state<'brain' | 'api' | 'cli' | 'race' | 'course'>('brain');
+	let tab = $state<'brain' | 'api' | 'cli' | 'race' | 'create'>('brain');
 	let compareInput = $state('');
 
 	onMount(() => {
@@ -221,7 +221,7 @@
 				<button class={{ on: tab === 'api' }} onclick={() => (tab = 'api')}>API</button>
 				<button class={{ on: tab === 'cli' }} onclick={() => (tab = 'cli')}>AI agent</button>
 				<button class={{ on: tab === 'race' }} onclick={() => (tab = 'race')}>Race</button>
-				<button class={{ on: tab === 'course' }} onclick={() => (tab = 'course')}> Course </button>
+				<button class={{ on: tab === 'create' }} onclick={() => (tab = 'create')}> Create </button>
 			</nav>
 
 			{#if tab === 'brain'}
@@ -276,9 +276,9 @@
 				<div class="scroll"><ApiReference creature={app.creature} world={app.world} /></div>
 			{:else if tab === 'cli'}
 				<div class="scroll"><CliHelp challengeUrl={app.challengeUrl} seconds={app.duration} /></div>
-			{:else if tab === 'course'}
+			{:else if tab === 'create'}
 				<div class="scroll">
-					<CourseCreator
+					<Creator
 						challengeUrl={app.challengeUrl}
 						oncopy={(prompt: string) => app.copy(prompt, 'Prompt')}
 					/>

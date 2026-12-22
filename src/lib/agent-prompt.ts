@@ -37,3 +37,25 @@ ${challengeUrl}
 
 If you can't run code, tell me instead of returning a course you haven't checked.`;
 }
+
+/** The prompt for building a critter. `wishes` is the player's own description. */
+export function critterPrompt(challengeUrl: string, wishes: string): string {
+	const site = challengeUrl.slice(0, challengeUrl.indexOf('#'));
+	return `Create a Critter Circuit critter for me: a small simulated creature with a body of simple shapes and motorised joints.
+
+My wishes for the critter:
+${wishes.trim() || '(none given: ask me what kind of critter I want before you start)'}
+
+1. Read the guide: ${new URL('critters.txt', site).href}
+2. Download the tools, a single file that needs only Node.js 20+: ${new URL('creature.mjs', site).href}
+   If you have no internet access, ask me to attach both files.
+3. Write the critter as critter.json and check it:
+   node creature.mjs critter critter.json --world "<challenge URL>" --image critter.png
+4. Read the test results, look at critter.png, and compare both with each of my wishes. Fix what doesn't match and check again.
+5. Give me the complete critter URL, its species name, a short description, and any wish you couldn't meet exactly.
+
+Challenge URL with the course to use (keep it complete). Its creature is the one I have open now; only adapt it if my wishes ask for that:
+${challengeUrl}
+
+If you can't run code, tell me instead of returning a critter you haven't tested.`;
+}

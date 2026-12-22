@@ -161,7 +161,7 @@ sideways motion and path length do not count.
 		"w": true,
 		"d": true,
 		"c": [], // body indices with contact sensors
-		"r": [] // [{ "body": 0, "from": [0.18,0,0], "dir": [1,-0.3,0], "range": 2 }]
+		"r": [] // [{ "body": 0, "from": [0.18,0,0], "dir": [1,-0.3,0], "range": 2 }],
 		"acc": false, // acceleration of the root body
 		"load": [] // body indices with load sensors (contact force)
 	},

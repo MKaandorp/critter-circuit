@@ -8,8 +8,10 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import {
 	CREATURES,
 	WORLDS,
+	compactCreature,
 	compactWorld,
 	creaturePreset,
+	normalizeCreature,
 	normalizeWorld,
 	worldPreset
 } from '../../packages/challenges/index.ts';
@@ -37,6 +39,8 @@ import {
 } from '../../packages/simulation/index.ts';
 import { describeCourse, formatCourse } from './course.ts';
 import { drawCourse } from './course-image.ts';
+import { describeCritter, formatCritter, testCritter } from './critter.ts';
+import { drawCritter } from './critter-image.ts';
 import { formatInspect, inspectChallenge } from './inspect.ts';
 
 const HELP = `creature - Critter Circuit CLI (offline; URLs are decoded locally)
@@ -52,6 +56,8 @@ Usage:
   creature compare  <solution-url-a> <solution-url-b> [--json]
   creature course   <course.json|url> [--creature quadruped|<challenge-url>] [--image course.png] [--json]
   creature course   <url> --definition        (prints the course as JSON, to adapt it)
+  creature critter  <critter.json|url> [--world flat|<challenge-url>] [--image critter.png] [--json]
+  creature critter  <url> --definition        (prints the creature as JSON, to adapt it)
   creature challenges [--world flat|uphill|course] [--creature quadruped|tripod|snake|biped] [--base URL]
 
 Notes:
@@ -429,6 +435,54 @@ async function cmdBenchmark(args: Args) {
 	else for (const [k, v] of Object.entries(report)) out(`${k.padEnd(36)} ${v}`);
 }
 
+function readDefinition<T>(path: string, normalize: (input: unknown) => T): T {
+	let text;
+	try {
+		text = readFileSync(path, 'utf8');
+	} catch (e) {
+		throw new UsageError(`cannot read "${path}": ${(e as Error).message}`);
+	}
+	try {
+		return normalize(JSON.parse(text));
+	} catch (e) {
+		if (e instanceof SyntaxError) throw new UsageError(`${path} is not valid JSON: ${e.message}`);
+		throw e;
+	}
+}
+
+/** Prints a report with the size and, if everything fits, the challenge URL. */
+function printDefinition(
+	part: 'world' | 'creature',
+	report: object,
+	text: string,
+	url: string,
+	args: Args,
+	advice: string
+) {
+	const size = sizeReport(url).segments.find((s) => s.name === part)!;
+	const tooBig = size.bytes > size.limit;
+	if (args.flags.json)
+		json({ ...report, bytes: size.bytes, bytesLimit: size.limit, url: tooBig ? null : url });
+	else {
+		out(text);
+		out(`\nsize ${size.bytes}/${size.limit} bytes`);
+		if (!tooBig) out(`\n${url}`);
+	}
+	if (tooBig) {
+		process.stderr.write(
+			`error: the ${part} is ${size.bytes} bytes compressed, over the ${size.limit}-byte limit for a URL. ${advice}\n`
+		);
+		process.exitCode = 1;
+	}
+}
+
+/** The site to link to: that of a URL that was passed in, or the default. */
+function siteOf(args: Args, ...inputs: (string | undefined)[]): string {
+	const url = inputs.find((x) => x?.includes('#'));
+	if (url) return baseOf(url, args.flags);
+	return typeof args.flags.base === 'string' ? args.flags.base : DEFAULT_SITE;
+}
+
 async function cmdCourse(args: Args) {
 	const input = args.positional[0];
 	if (!input) throw new UsageError('usage: creature course <course.json|url>');
@@ -439,55 +493,55 @@ async function cmdCourse(args: Args) {
 		return;
 	}
 	const wanted = typeof args.flags.creature === 'string' ? args.flags.creature : undefined;
-	const creatureUrl = wanted?.includes('#') ? wanted : undefined;
-	const creature = creatureUrl
-		? decodeUrl(creatureUrl).creature
-		: isUrl && !wanted
-			? decodeUrl(input).creature
-			: creaturePreset(wanted ?? 'quadruped');
-
-	let world;
-	if (isUrl) world = decodeUrl(input).world;
-	else {
-		let text;
-		try {
-			text = readFileSync(input, 'utf8');
-		} catch (e) {
-			throw new UsageError(`cannot read course file "${input}": ${(e as Error).message}`);
-		}
-		try {
-			world = normalizeWorld(JSON.parse(text));
-		} catch (e) {
-			if (e instanceof SyntaxError)
-				throw new UsageError(`${input} is not valid JSON: ${e.message}`);
-			throw e;
-		}
-	}
-	const challenge = { world, creature };
+	const source = wanted ?? (isUrl ? input : 'quadruped');
+	const challenge = {
+		world: isUrl ? decodeUrl(input).world : readDefinition(input, normalizeWorld),
+		creature: source.includes('#') ? decodeUrl(source).creature : creaturePreset(source)
+	};
 	// Fails if the creature would start inside an obstacle.
 	(await createEvaluator(challenge)).dispose();
 
-	const url = encodeChallenge(
-		challenge,
-		baseOf(creatureUrl ?? (isUrl ? input : '#/1/w/c'), args.flags)
-	);
-	const size = sizeReport(url).segments.find((s) => s.name === 'world')!;
 	const report = describeCourse(challenge);
-	const tooBig = size.bytes > size.limit;
 	if (typeof args.flags.image === 'string') writeFileSync(args.flags.image, drawCourse(challenge));
-	if (args.flags.json)
-		json({ ...report, bytes: size.bytes, bytesLimit: size.limit, url: tooBig ? null : url });
-	else {
-		out(formatCourse(report));
-		out(`\nsize ${size.bytes}/${size.limit} bytes`);
-		if (!tooBig) out(`\n${url}`);
+	printDefinition(
+		'world',
+		report,
+		formatCourse(report),
+		encodeChallenge(challenge, siteOf(args, wanted, input)),
+		args,
+		'Use fewer or more regular obstacles (steps and scatter are compact).'
+	);
+}
+
+async function cmdCritter(args: Args) {
+	const input = args.positional[0];
+	if (!input) throw new UsageError('usage: creature critter <critter.json|url>');
+	const isUrl = input.includes('#');
+	if (args.flags.definition) {
+		if (!isUrl) throw new UsageError('--definition needs a challenge URL');
+		json(compactCreature(decodeUrl(input).creature));
+		return;
 	}
-	if (tooBig) {
-		process.stderr.write(
-			`error: the course is ${size.bytes} bytes compressed, over the ${size.limit}-byte limit for a URL. Use fewer or more regular obstacles (steps and scatter are compact).\n`
-		);
-		process.exitCode = 1;
-	}
+	const wanted = typeof args.flags.world === 'string' ? args.flags.world : undefined;
+	const source = wanted ?? (isUrl ? input : 'flat');
+	const challenge = {
+		world: source.includes('#') ? decodeUrl(source).world : worldPreset(source),
+		creature: isUrl ? decodeUrl(input).creature : readDefinition(input, normalizeCreature)
+	};
+	(await createEvaluator(challenge)).dispose();
+
+	const test = await testCritter(challenge.creature);
+	const report = describeCritter(challenge.creature, test);
+	if (typeof args.flags.image === 'string')
+		writeFileSync(args.flags.image, drawCritter(challenge.creature, test));
+	printDefinition(
+		'creature',
+		report,
+		formatCritter(report),
+		encodeChallenge(challenge, siteOf(args, wanted, input)),
+		args,
+		'Use fewer bodies, shorter names, rounder numbers and repeated values.'
+	);
 }
 
 function cmdChallenges(args: Args) {
@@ -520,6 +574,7 @@ const COMMANDS: Record<string, (a: Args) => Promise<void> | void> = {
 	size: cmdSize,
 	compare: cmdCompare,
 	course: cmdCourse,
+	critter: cmdCritter,
 	challenges: cmdChallenges
 };
 
