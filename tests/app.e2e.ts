@@ -376,3 +376,21 @@ test('loads an example, and explains a link that does not fit', async ({ page })
 	await expect.poll(() => decodeUrl(page.url()).creature).toEqual(creaturePreset('snake'));
 	await expect(page.getByTestId('part-error')).toBeHidden();
 });
+
+test('going to another link wins from a pending update of the address', async ({ page }) => {
+	const creature = creaturePreset('quadruped');
+	await page.goto('/' + hashOf(encodeSolution({ world: worldPreset('flat'), creature }, SINE, '')));
+	await browserScore(page);
+	const next = hashOf(encodeSolution({ world: worldPreset('uphill'), creature }, SINE, ''));
+	await page.getByTestId('code').click();
+	await page.getByTestId('brain-editor').fill(SINE.replace('6', '7'));
+	// Keep the page busy until the pending update is due.
+	await page.evaluate((hash) => {
+		location.hash = hash;
+		const until = performance.now() + 600;
+		while (performance.now() < until);
+	}, next);
+	await expect(page.getByTestId('tab-course')).not.toContainText('Flat Sprint');
+	await page.waitForTimeout(600);
+	expect(hashOf(page.url())).toBe(next);
+});

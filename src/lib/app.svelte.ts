@@ -82,6 +82,8 @@ export class App {
 	private rivalRunner: SimRunner | undefined;
 	private nextRival = 1;
 	private runToken = 0;
+	/** The location hash that the current state belongs to. */
+	private knownHash = '';
 
 	brainSeg = $derived.by(() => {
 		try {
@@ -135,6 +137,7 @@ export class App {
 	/** Load state from the current location hash (or defaults). */
 	loadFromLocation() {
 		const hash = location.hash;
+		this.knownHash = hash;
 		this.loadError = null;
 		if (!hash || hash === '#' || hash === '#/') {
 			this.setWorld(WORLDS[0].def);
@@ -250,9 +253,12 @@ export class App {
 	}
 
 	writeHash() {
+		// Someone went to another link, which is about to be loaded: don't overwrite it.
+		if (location.hash !== this.knownHash) return;
 		const url = this.brainSeg ? this.solutionUrl : this.challengeUrl;
 		const hash = url.slice(url.indexOf('#'));
 		if (location.hash !== hash) history.replaceState(null, '', hash);
+		this.knownHash = location.hash;
 	}
 
 	async run() {
