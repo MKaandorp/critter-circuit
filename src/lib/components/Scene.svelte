@@ -130,8 +130,12 @@
 		const view = followed();
 		if (view && camera && controls) {
 			// Follow the critter from whichever side the player is looking.
-			const k = 1 - Math.exp(-delta * 3);
-			focus.lerp(view.com, k);
+			// Up and down is calmer, so that the view doesn't shake with every step.
+			const rate = delta * Math.max(1, app.speed);
+			const along = 1 - Math.exp(-rate * 10);
+			focus.x += (view.com.x - focus.x) * along;
+			focus.z += (view.com.z - focus.z) * along;
+			focus.y += (view.com.y - focus.y) * (1 - Math.exp(-rate * 4));
 			tmp.copy(focus).sub(prevFocus);
 			camera.position.add(tmp);
 			controls.target.add(tmp);
