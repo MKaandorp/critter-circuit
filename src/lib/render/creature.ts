@@ -9,7 +9,8 @@ import type { BodyDef, CreatureDef } from '../../../packages/challenges/index.ts
 import type { Replay } from '../../../packages/simulation/engine.ts';
 
 export interface CreatureViewOptions {
-	ghost?: boolean;
+	/** The player's own critter, which can be outlined. */
+	main?: boolean;
 }
 
 interface Eye {
@@ -31,6 +32,32 @@ const tmpV2 = new THREE.Vector3();
 /** Space between the highest body part and the middle of the name tag, in metres. */
 const TAG_GAP = 0.07;
 const TAG_HEIGHT = 0.075;
+
+/**
+ * Material for an outline of constant width on screen. It is drawn after the
+ * course and before the critter itself, without writing depth, so that only the
+ * line around the whole silhouette remains.
+ */
+function outlineMaterial(color: string, width: number): THREE.MeshBasicMaterial {
+	const material = new THREE.MeshBasicMaterial({
+		color,
+		side: THREE.BackSide,
+		depthWrite: false,
+		toneMapped: false,
+		fog: false
+	});
+	material.onBeforeCompile = (shader) => {
+		shader.uniforms.outlineWidth = { value: width };
+		shader.vertexShader = shader.vertexShader
+			.replace('#include <common>', '#include <common>\nuniform float outlineWidth;')
+			.replace(
+				'#include <begin_vertex>',
+				`#include <begin_vertex>
+				transformed += normalize(normal) * outlineWidth * -(modelViewMatrix * vec4(position, 1.0)).z;`
+			);
+	};
+	return material;
+}
 
 /** The critter's name in its own colour, outlined so that it is readable on any background. */
 function nameTexture(name: string, color: string): { map: THREE.CanvasTexture; aspect: number } {
@@ -78,16 +105,15 @@ export class CreatureView {
 	private def: CreatureDef;
 	private tag: THREE.Sprite;
 	private tagPlaced = false;
+	private outline: THREE.Mesh<THREE.BufferGeometry, THREE.Material>[] = [];
 
 	constructor(def: CreatureDef, opts: CreatureViewOptions = {}) {
 		this.masses = def.bodies.map((b) => b.mass);
 		this.totalMass = this.masses.reduce((a, b) => a + b, 0);
 		this.def = def;
-		const ghost = Boolean(opts.ghost);
 		this.tag = new THREE.Sprite(
 			new THREE.SpriteMaterial({
 				transparent: true,
-				opacity: ghost ? 0.7 : 1,
 				depthTest: false,
 				depthWrite: false,
 				toneMapped: false,
@@ -95,7 +121,7 @@ export class CreatureView {
 			})
 		);
 		this.tag.visible = false;
-		this.tag.renderOrder = ghost ? 1 : 2;
+		this.tag.renderOrder = opts.main ? 4 : 3;
 		this.group.add(this.tag);
 		for (const b of def.bodies) {
 			const holder = new THREE.Object3D();
@@ -111,15 +137,12 @@ export class CreatureView {
 			const mat = new THREE.MeshStandardMaterial({
 				color: b.color,
 				roughness: 0.55,
-				metalness: 0.0,
-				transparent: ghost,
-				opacity: ghost ? 0.45 : 1,
-				depthWrite: !ghost
+				metalness: 0.0
 			});
 			this.skins.push(mat);
 			const mesh = new THREE.Mesh(geo, mat);
-			mesh.castShadow = !ghost;
-			mesh.receiveShadow = !ghost;
+			mesh.castShadow = true;
+			mesh.receiveShadow = true;
 			holder.add(mesh);
 			this.group.add(holder);
 			this.bodies.push(holder);
@@ -128,22 +151,18 @@ export class CreatureView {
 		// Googly eyes: white sclera with a loose pupil that wobbles on its own.
 		const sclera = new THREE.MeshStandardMaterial({
 			color: '#ffffff',
-			roughness: 0.25,
-			transparent: ghost,
-			opacity: ghost ? 0.5 : 1
+			roughness: 0.25
 		});
 		const pupilMat = new THREE.MeshStandardMaterial({
 			color: '#1d1b26',
-			roughness: 0.3,
-			transparent: ghost,
-			opacity: ghost ? 0.5 : 1
+			roughness: 0.3
 		});
 		for (const e of def.eyes) {
 			const eye = new THREE.Object3D();
 			eye.position.set(e.at[0], e.at[1], e.at[2]);
 			const ball = new THREE.Mesh(new THREE.SphereGeometry(e.radius, 20, 14), sclera);
 			ball.scale.set(1, 1, 1);
-			ball.castShadow = !ghost;
+			ball.castShadow = true;
 			eye.add(ball);
 			const pupil = new THREE.Mesh(new THREE.SphereGeometry(e.radius * 0.48, 16, 10), pupilMat);
 			eye.add(pupil);
@@ -161,6 +180,39 @@ export class CreatureView {
 				eye
 			});
 		}
+		const parts: THREE.Mesh<THREE.BufferGeometry, THREE.Material>[] = [];
+		this.group.traverse((o) => {
+			if (o instanceof THREE.Mesh) parts.push(o as (typeof parts)[number]);
+		});
+		if (opts.main) this.addOutline(parts);
+		// Critters run through each other. The player's own marks its pixels, and
+		// the others are drawn last and leave those alone, so that it stays visible.
+		for (const part of [...parts, ...this.outline]) {
+			part.material.stencilWrite = true;
+			part.material.stencilRef = 1;
+			if (opts.main) part.material.stencilZPass = THREE.ReplaceStencilOp;
+			else {
+				part.material.stencilFunc = THREE.NotEqualStencilFunc;
+				part.renderOrder = 3;
+			}
+		}
+	}
+
+	private addOutline(parts: THREE.Mesh[]) {
+		const material = outlineMaterial('#1d1b26', 0.0045);
+		for (const part of parts) {
+			part.renderOrder = 2;
+			const line = new THREE.Mesh(part.geometry, material);
+			line.renderOrder = 1;
+			line.visible = false;
+			part.add(line);
+			this.outline.push(line);
+		}
+	}
+
+	/** Makes this critter stand out between others. */
+	setOutlined(on: boolean) {
+		for (const line of this.outline) line.visible = on;
 	}
 
 	/** Colour each body, in body order. */
@@ -178,8 +230,11 @@ export class CreatureView {
 		this.tag.visible = true;
 	}
 
-	/** Moves the name tag along, smoothly so that it stays readable; call after posing the bodies. */
-	followTag(dt: number) {
+	/**
+	 * Moves the name tag along, smoothly so that it stays readable; call after posing the bodies.
+	 * `placed` holds the tags that are already there, which this one stays clear of.
+	 */
+	followTag(dt: number, placed: THREE.Vector3[] = []) {
 		// The head is the part with the eyes.
 		const head = this.def.eyes.length ? this.bodies[this.def.eyes[0].body].position : this.com;
 		let top = -Infinity;
@@ -187,6 +242,11 @@ export class CreatureView {
 			top = Math.max(top, o.position.y + reachUp(this.def.bodies[i], o.quaternion));
 		});
 		tmpV2.set(head.x, top + TAG_GAP, head.z);
+		for (const other of placed) {
+			const near = Math.hypot(other.x - tmpV2.x, other.z - tmpV2.z) < 0.4;
+			if (near) tmpV2.y = Math.max(tmpV2.y, other.y + TAG_HEIGHT);
+		}
+		placed.push(tmpV2.clone());
 		// Don't glide across the course when the replay restarts or is scrubbed.
 		const jump = !this.tagPlaced || this.tag.position.distanceTo(tmpV2) > 0.6;
 		this.tag.position.lerp(tmpV2, jump ? 1 : 1 - Math.exp(-dt * 12));

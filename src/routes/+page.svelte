@@ -15,7 +15,6 @@
 	let view = $state<'ai' | 'code'>('ai');
 	const wishes = $state({ course: '', critter: '', brain: '' });
 	const pasted = $state({ course: '', critter: '', brain: '' });
-	let compareInput = $state('');
 	let help = $state<HTMLDialogElement>();
 
 	const names = $derived({
@@ -116,51 +115,6 @@
 			<h1>Critter Circuit</h1>
 		</div>
 		<div class="top">
-			<Menu label="Race" wide>
-				<div class="race">
-					<p>Paste a link with another brain for this course and critter to race against it.</p>
-					<form
-						onsubmit={(e) => {
-							e.preventDefault();
-							void app.compare(compareInput);
-						}}
-					>
-						<input
-							bind:value={compareInput}
-							placeholder="https://…#/1/…/…/…"
-							aria-label="Link to race against"
-						/>
-						<button class="primary" type="submit">Start race</button>
-					</form>
-					{#if app.ghost}
-						{#if app.ghost.running}
-							<p>Simulating ghost…</p>
-						{:else if app.ghost.error}
-							<div class="banner error">{app.ghost.error}</div>
-							{#if app.ghost.error.includes('different challenge')}
-								<button onclick={() => app.ghost && app.openUrl(app.ghost.url)}>
-									Open that link
-								</button>
-							{/if}
-						{:else if app.ghost.result}
-							<div class="versus">
-								<div>
-									<span>{app.critter.name}</span><strong>{r ? fmt(r.score) : '–'} m</strong>
-								</div>
-								<div class="g">
-									<span>{app.ghostCritter?.name}</span><strong>
-										{fmt(app.ghost.result.score)} m
-									</strong>
-								</div>
-							</div>
-							<button onclick={() => app.ghost && app.load('brain', app.ghost.brain)}>
-								Use this brain
-							</button>
-							<button onclick={() => (app.ghost = null)}>Remove ghost</button>
-						{/if}
-					{/if}
-				</div>
-			</Menu>
 			<Menu label="Share">
 				{#snippet children(close: () => void)}
 					<button
@@ -587,43 +541,12 @@
 		font-weight: 700;
 		cursor: pointer;
 	}
-	.race form {
-		display: flex;
-		gap: 6px;
-	}
-	.race input,
 	.load input {
 		flex: 1;
 		border: 1px solid #e5dccf;
 		border-radius: 10px;
 		padding: 7px 10px;
 		min-width: 0;
-	}
-	.race form button {
-		margin: 0;
-	}
-	.versus {
-		display: flex;
-		gap: 10px;
-		margin-top: 12px;
-	}
-	.versus div {
-		flex: 1;
-		background: #fff0e6;
-		border-radius: 12px;
-		padding: 8px 12px;
-	}
-	.versus .g {
-		background: #e6eeff;
-	}
-	.versus span {
-		display: block;
-		font-size: 11px;
-		text-transform: uppercase;
-		opacity: 0.6;
-	}
-	.versus strong {
-		font-size: 22px;
 	}
 	.toast {
 		position: fixed;

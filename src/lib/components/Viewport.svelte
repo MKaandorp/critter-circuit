@@ -1,49 +1,31 @@
 <script lang="ts">
 	import { Canvas } from '@threlte/core';
 	import * as THREE from 'three';
+	import RacePanel from './RacePanel.svelte';
 	import Scene from './Scene.svelte';
 	import type { App } from '../app.svelte.ts';
 
 	let { app }: { app: App } = $props();
-
-	const progress = $derived.by(() => {
-		const r = app.result?.replay;
-		if (!r) return 0;
-		const f = Math.min(r.frames - 1, Math.round(app.time / r.dt));
-		return r.progress[f];
-	});
-	const finished = $derived(app.result !== null && app.time >= app.duration);
-	/** The final score, which the distance reaches at the end of the run. */
-	const score = $derived(
-		app.result && app.result.status !== 'brain-error' ? String(app.result.score) : ''
-	);
-	const ghostProgress = $derived.by(() => {
-		const r = app.ghost?.result?.replay;
-		if (!r) return null;
-		const f = Math.min(r.frames - 1, Math.round(app.time / r.dt));
-		return r.progress[f];
-	});
 </script>
 
 <div class="viewport">
-	<Canvas shadows={THREE.PCFShadowMap} toneMapping={THREE.NeutralToneMapping}>
+	<Canvas
+		shadows={THREE.PCFShadowMap}
+		toneMapping={THREE.NeutralToneMapping}
+		createRenderer={(canvas: HTMLCanvasElement) =>
+			new THREE.WebGLRenderer({
+				canvas,
+				powerPreference: 'high-performance',
+				antialias: true,
+				alpha: true,
+				// Keeps the player's own critter visible between the others.
+				stencil: true
+			})}
+	>
 		<Scene {app} />
 	</Canvas>
 	<div class="hud">
-		<div class="distance">
-			<span class="label">{finished ? 'score' : 'distance'}</span>
-			<span class={['value', { finished }]} data-testid="score" data-score={score}>
-				{#if app.result?.status === 'brain-error'}—{:else}{progress.toFixed(2)}<small>
-						m
-					</small>{/if}
-			</span>
-		</div>
-		{#if ghostProgress !== null}
-			<div class="distance ghost">
-				<span class="label">{app.ghostCritter?.name}</span>
-				<span class="value">{ghostProgress.toFixed(2)}<small> m</small></span>
-			</div>
-		{/if}
+		<RacePanel {app} />
 		<div class="clock">{app.time.toFixed(2)} / {app.duration.toFixed(0)} s</div>
 	</div>
 	{#if app.running}
@@ -70,43 +52,13 @@
 		pointer-events: none;
 		align-items: flex-start;
 	}
-	.distance {
-		background: rgb(255 255 255 / 0.85);
-		backdrop-filter: blur(6px);
-		border-radius: 14px;
-		padding: 6px 12px;
-		display: flex;
-		flex-direction: column;
-		line-height: 1.05;
-	}
-	.distance.ghost {
-		background: rgb(122 167 255 / 0.85);
-		color: white;
-	}
-	.label {
-		font-size: 11px;
-		text-transform: uppercase;
-		letter-spacing: 0.08em;
-		opacity: 0.6;
-	}
-	.value {
-		font-size: 26px;
-		font-weight: 700;
-		font-variant-numeric: tabular-nums;
-	}
-	.value.finished {
-		color: #ff6a3d;
-	}
-	.value small {
-		font-size: 14px;
-		font-weight: 600;
-	}
 	.clock {
 		margin-left: auto;
 		background: rgb(255 255 255 / 0.85);
 		border-radius: 12px;
 		padding: 6px 10px;
 		font-variant-numeric: tabular-nums;
+		white-space: nowrap;
 		font-size: 13px;
 		font-weight: 600;
 	}

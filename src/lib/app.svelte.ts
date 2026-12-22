@@ -4,7 +4,7 @@
  * that each can be replaced without touching the others.
  */
 
-import { critterIdentity } from '../../packages/identity/index.ts';
+import { critterIdentity, type CritterIdentity } from '../../packages/identity/index.ts';
 import {
 	CREATURES,
 	WORLDS,
@@ -32,13 +32,17 @@ import { SimRunner } from './sim/client.ts';
 import { DEFAULT_BRAIN, RUNNING_BRAIN } from './default-brain.ts';
 import { readPart, readable, type PartKind, type Parts } from './parts.ts';
 
-export interface GhostState {
-	url: string;
+/** Another brain for the same critter, racing on the same course. */
+export interface Rival {
+	id: number;
 	brain: string;
+	critter: CritterIdentity;
 	result: EvaluationResult | null;
 	running: boolean;
 	error: string | null;
 }
+
+export const MAX_RIVALS = 7;
 
 function siteBase(): string {
 	return `${location.origin}${location.pathname}`;
@@ -68,11 +72,15 @@ export class App {
 	speed = $state(1);
 	cameraResetToken = $state(0);
 
-	ghost = $state<GhostState | null>(null);
+	rivals = $state.raw<Rival[]>([]);
+	raceError = $state<string | null>(null);
+	/** The rival that the camera follows, or null for the player's own critter. */
+	focus = $state<number | null>(null);
 	toast = $state<string | null>(null);
 
 	private runner: SimRunner | undefined;
-	private ghostRunner: SimRunner | undefined;
+	private rivalRunner: SimRunner | undefined;
+	private nextRival = 1;
 	private runToken = 0;
 
 	brainSeg = $derived.by(() => {
@@ -117,9 +125,6 @@ export class App {
 	id = $derived(challengeId({ world: this.world, creature: this.creature }));
 	/** Who is on screen: follows the simulated brain, not the one being edited. */
 	critter = $derived(critterIdentity(this.creature, this.result ? this.resultBrain : this.brain));
-	ghostCritter = $derived(
-		this.ghost?.brain ? critterIdentity(this.creature, this.ghost.brain) : null
-	);
 	changed = $derived({
 		course: this.drafts.course !== readable('course', this.world),
 		critter: this.drafts.critter !== readable('critter', this.creature)
@@ -161,13 +166,22 @@ export class App {
 	}
 
 	private setWorld(def: WorldDef, segment = encodeWorld(def)) {
+		const moved = segment !== this.worldSeg;
 		this.world = def;
 		this.worldSeg = segment;
+		// The others come along to the new course.
+		if (moved) void this.simulateRivals(this.rivals);
 		this.drafts.course = readable('course', def);
 		this.partError = null;
 	}
 
 	private setCreature(def: CreatureDef, segment = encodeCreature(def)) {
+		if (segment !== this.creatureSeg) {
+			// Their brains were made for the previous critter.
+			this.rivals = [];
+			this.focus = null;
+			this.raceError = null;
+		}
 		this.creature = def;
 		this.creatureSeg = segment;
 		this.drafts.critter = readable('critter', def);
@@ -223,7 +237,6 @@ export class App {
 	private afterChallengeChange() {
 		this.result = null;
 		this.resultBrain = '';
-		this.ghost = null;
 		this.time = 0;
 		this.loadBest();
 		this.writeHash();
@@ -300,67 +313,89 @@ export class App {
 		}
 	}
 
-	async compare(url: string) {
-		const text = url.trim();
-		if (!text) {
-			this.ghost = null;
-			return;
-		}
-		let decoded;
-		try {
-			decoded = decodeUrl(text);
-		} catch (e) {
-			this.ghost = {
-				url: text,
-				brain: '',
-				result: null,
-				running: false,
-				error: (e as Error).message
-			};
-			return;
-		}
-		if (challengeId(decoded) !== this.id) {
-			this.ghost = {
-				url: text,
-				brain: decoded.brain ?? '',
-				result: null,
-				running: false,
-				error:
-					'That link has a different course or critter, so they cannot race. Open it to try it instead.'
-			};
-			return;
-		}
-		if (!decoded.brain) {
-			this.ghost = {
-				url: text,
-				brain: '',
-				result: null,
-				running: false,
-				error: 'That link has no brain to race against.'
-			};
-			return;
-		}
-		this.ghost = { url: text, brain: decoded.brain, result: null, running: true, error: null };
-		this.ghostRunner ??= new SimRunner();
-		try {
-			const result = await this.ghostRunner.evaluate(
-				{ world: this.world, creature: this.creature },
-				decoded.brain
-			);
-			if (this.ghost?.url === text) {
-				this.ghost = { ...this.ghost, result, running: false };
-				this.time = 0;
-				this.playing = true;
+	/** Adds the brains of one or more links; false if a link can't take part, with the reason in `raceError`. */
+	addRivals(text: string): boolean {
+		this.raceError = null;
+		const links = text.split(/\s+/).filter(Boolean);
+		const brains: string[] = [];
+		for (const [i, link] of links.entries()) {
+			const which = links.length > 1 ? `Link ${i + 1}: ` : '';
+			try {
+				const solution = decodeUrl(link);
+				if (!solution.brain) throw new Error('this link has no brain in it.');
+				if (challengeId(solution) !== this.id)
+					throw new Error('this link is for a different course or critter, so it can’t race here.');
+				brains.push(solution.brain);
+			} catch (e) {
+				const message = which + (e as Error).message;
+				this.raceError = message[0].toUpperCase() + message.slice(1);
+				return false;
 			}
-		} catch (e) {
-			if (this.ghost?.url === text)
-				this.ghost = { ...this.ghost, running: false, error: (e as Error).message };
 		}
+		return this.addBrains(brains);
 	}
 
-	openUrl(url: string) {
-		const hash = url.slice(url.indexOf('#'));
-		location.hash = hash;
+	addBrains(brains: string[]): boolean {
+		const present = this.rivals.map((r) => r.brain);
+		const added = brains.filter((b, i) => !present.includes(b) && brains.indexOf(b) === i);
+		if (!added.length) {
+			this.raceError = 'Already in the race.';
+			return false;
+		}
+		if (this.rivals.length + added.length > MAX_RIVALS) {
+			this.raceError = `There is room for ${MAX_RIVALS} others, and ${this.rivals.length} are in the race already.`;
+			return false;
+		}
+		const rivals = added.map((brain) => ({
+			id: this.nextRival++,
+			brain,
+			critter: critterIdentity(this.creature, brain),
+			result: null,
+			running: true,
+			error: null
+		}));
+		this.rivals = [...this.rivals, ...rivals];
+		void this.simulateRivals(rivals).then(() => {
+			// Start together.
+			this.time = 0;
+			this.playing = Boolean(this.result?.replay);
+		});
+		return true;
+	}
+
+	removeRival(id: number) {
+		this.rivals = this.rivals.filter((r) => r.id !== id);
+		if (this.focus === id) this.focus = null;
+	}
+
+	/** Continue with a rival's brain; it leaves the list, because it is now the player's own. */
+	adopt(rival: Rival) {
+		this.removeRival(rival.id);
+		this.load('brain', rival.brain);
+	}
+
+	private async simulateRivals(rivals: Rival[]) {
+		if (!rivals.length) return;
+		this.rivalRunner ??= new SimRunner();
+		const runner = this.rivalRunner;
+		const course = this.worldSeg;
+		const challenge = { world: this.world, creature: this.creature };
+		const update = (id: number, change: Partial<Rival>) => {
+			// The course may have changed in the meantime.
+			if (course !== this.worldSeg) return;
+			this.rivals = this.rivals.map((r) => (r.id === id ? { ...r, ...change } : r));
+		};
+		for (const { id } of rivals) update(id, { result: null, running: true, error: null });
+		await Promise.all(
+			rivals.map(async ({ id, brain }) => {
+				try {
+					const result = await runner.evaluate(challenge, brain);
+					update(id, { result, running: false, error: result.error?.message ?? null });
+				} catch (e) {
+					update(id, { running: false, error: (e as Error).message });
+				}
+			})
+		);
 	}
 
 	async copy(text: string, label: string) {

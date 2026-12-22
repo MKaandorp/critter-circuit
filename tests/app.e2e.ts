@@ -179,17 +179,69 @@ test('explains malformed URLs', async ({ page }) => {
 	await expect(page.getByRole('alert')).toContainText('segment');
 });
 
-test('races a ghost solution on the same challenge', async ({ page }) => {
+test('races several brains, follows one and removes it', async ({ page }) => {
 	const challenge = { world: worldPreset('flat'), creature: creaturePreset('quadruped') };
 	await page.goto('/' + hashOf(encodeSolution(challenge, SINE, '')));
-	await browserScore(page);
-	const ghostBrain = SINE.replace('s.t * 6', 's.t * 4');
-	const ghostUrl = encodeSolution(challenge, ghostBrain, 'https://elsewhere.example/');
-	await page.getByRole('button', { name: 'Race' }).click();
-	await page.getByLabel('Link to race against').fill(ghostUrl);
-	await page.getByRole('button', { name: 'Start race' }).click();
-	const expected = (await nodeScore(ghostUrl)).toFixed(2);
-	await expect(page.locator('.versus .g')).toContainText(expected, { timeout: 60_000 });
+	const own = await browserScore(page);
+	const others = [4, 5].map((f) => {
+		const brain = SINE.replace('s.t * 6', `s.t * ${f}`);
+		const url = encodeSolution(challenge, brain, 'https://elsewhere.example/');
+		return { brain, url, name: critterIdentity(challenge.creature, brain).name };
+	});
+	const add = async (text: string) => {
+		await page.getByLabel('Race against other brains').fill(text);
+		await page.getByRole('button', { name: 'Add to race' }).click();
+	};
+
+	// A link that can't take part says why, and nothing is added.
+	await page.getByRole('button', { name: '+ Race' }).click();
+	const elsewhere = { ...challenge, world: worldPreset('uphill') };
+	await add(encodeSolution(elsewhere, SINE, ''));
+	await expect(page.getByRole('alert')).toContainText('different course or critter');
+	await expect(page.getByTestId('race')).toBeHidden();
+
+	await add(others.map((o) => o.url).join('\n'));
+	const rows = page.getByTestId('race').getByRole('button', { name: /\d\s*m$/ });
+	await expect(rows).toHaveCount(3, { timeout: 60_000 });
+	await page.getByLabel('Timeline').fill('10');
+	await expect(rows.nth(0)).toContainText(own.toFixed(2));
+	for (const [i, o] of others.entries()) {
+		await expect(rows.nth(i + 1)).toContainText(o.name);
+		await expect(rows.nth(i + 1)).toContainText((await nodeScore(o.url)).toFixed(2));
+	}
+
+	// The same brain again is not added twice.
+	await page.getByRole('button', { name: '+ Add' }).click();
+	await add(others[0].url);
+	await expect(page.getByRole('alert')).toContainText('Already in the race');
+	await page.keyboard.press('Escape');
+
+	await expect(rows.nth(0)).toHaveAttribute('aria-pressed', 'true');
+	await rows.nth(1).click();
+	await expect(rows.nth(1)).toHaveAttribute('aria-pressed', 'true');
+	await page.getByRole('button', { name: `Remove ${others[0].name}` }).click();
+	await expect(rows).toHaveCount(2);
+	// The camera goes back to the player's own critter.
+	await expect(rows.nth(0)).toHaveAttribute('aria-pressed', 'true');
+
+	// The others come along to another course.
+	await page.getByTestId('tab-course').click();
+	await page.getByLabel('Load course').fill(encodeSolution(elsewhere, SINE, ''));
+	await page.keyboard.press('Enter');
+	const there = await nodeScore(encodeSolution(elsewhere, others[1].brain, ''));
+	await expect(rows).toHaveCount(2, { timeout: 60_000 });
+	await expect
+		.poll(async () => {
+			await page.getByLabel('Timeline').fill('10');
+			return rows.nth(1).textContent();
+		})
+		.toContain(there.toFixed(2));
+
+	await page.getByTestId('tab-brain').click();
+	await rows.nth(1).click();
+	await page.getByRole('button', { name: 'Work on this brain' }).click();
+	await expect.poll(() => decodeUrl(page.url()).brain).toBe(others[1].brain);
+	await expect(page.getByTestId('race')).toBeHidden();
 });
 
 test('edits a course as text and explains mistakes', async ({ page }) => {

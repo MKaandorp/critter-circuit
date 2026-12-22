@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { untrack } from 'svelte';
 	import { T, useTask, useThrelte } from '@threlte/core';
 	import * as THREE from 'three';
 	import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
@@ -14,7 +15,7 @@
 	let camera = $state.raw<THREE.PerspectiveCamera>();
 	let worldView = $state.raw<WorldView>();
 	let creatureView = $state.raw<CreatureView>();
-	let ghostView = $state.raw<CreatureView>();
+	let rivalViews = $state.raw<{ id: number; view: CreatureView }[]>([]);
 	let controls: OrbitControls | undefined;
 
 	const focus = new THREE.Vector3();
@@ -31,7 +32,7 @@
 	});
 
 	$effect(() => {
-		const c = new CreatureView(app.creature);
+		const c = new CreatureView(app.creature, { main: true });
 		c.setPoses(spawnPoses({ world: app.world, creature: app.creature }).poses);
 		creatureView = c;
 		return () => c.dispose();
@@ -43,20 +44,29 @@
 		creatureView?.setName(app.critter.name, app.critter.color);
 	});
 	$effect(() => {
-		if (!app.ghostCritter) return;
-		ghostView?.setColors(app.ghostCritter.colors);
-		ghostView?.setName(app.ghostCritter.name, app.ghostCritter.color);
+		creatureView?.setOutlined(app.rivals.length > 0);
 	});
 
+	// One view per rival; the ones that are already there stay as they are.
 	$effect(() => {
-		if (!app.ghost?.result?.replay) {
-			ghostView = undefined;
-			return;
+		const before = untrack(() => rivalViews);
+		const views: typeof before = [];
+		for (const rival of app.rivals) {
+			if (!rival.result?.replay) continue;
+			let view = before.find((v) => v.id === rival.id)?.view;
+			if (!view) {
+				view = new CreatureView(app.creature);
+				view.setColors(rival.critter.colors);
+				view.setName(rival.critter.name, rival.critter.color);
+			}
+			views.push({ id: rival.id, view });
 		}
-		const g = new CreatureView(app.creature, { ghost: true });
-		ghostView = g;
-		return () => g.dispose();
+		for (const old of before) if (!views.some((v) => v.view === old.view)) old.view.dispose();
+		rivalViews = views;
 	});
+
+	/** The critter that the camera follows. */
+	const followed = () => rivalViews.find((v) => v.id === app.focus)?.view ?? creatureView;
 
 	$effect(() => {
 		if (!camera) return;
@@ -74,8 +84,9 @@
 	});
 
 	function resetCamera() {
-		if (!camera || !controls || !creatureView) return;
-		focus.copy(creatureView.com);
+		const view = followed();
+		if (!camera || !controls || !view) return;
+		focus.copy(view.com);
 		prevFocus.copy(focus);
 		camera.position.copy(focus).add(CAMERA_OFFSET);
 		controls.target.copy(focus);
@@ -86,7 +97,8 @@
 		void app.cameraResetToken;
 		void creatureView;
 		void camera;
-		resetCamera();
+		// Switching to another critter glides there, so it is not a reason to reset.
+		untrack(resetCamera);
 	});
 
 	let sun = $state.raw<THREE.DirectionalLight>();
@@ -101,30 +113,34 @@
 				app.playing = false;
 			} else app.time = next;
 		}
+		// Names that would cover each other are stacked, with the player's own at the bottom.
+		const tags: THREE.Vector3[] = [];
 		if (creatureView) {
 			if (replay) creatureView.setTime(replay, app.time);
 			creatureView.wobble(delta);
-			creatureView.followTag(delta);
+			creatureView.followTag(delta, tags);
 		}
-		const ghostReplay = app.ghost?.result?.replay;
-		if (ghostView && ghostReplay) {
-			ghostView.setTime(ghostReplay, app.time);
-			ghostView.wobble(delta);
-			ghostView.followTag(delta);
+		for (const rival of app.rivals) {
+			const view = rivalViews.find((v) => v.id === rival.id)?.view;
+			if (!view || !rival.result?.replay) continue;
+			view.setTime(rival.result.replay, app.time);
+			view.wobble(delta);
+			view.followTag(delta, tags);
 		}
-		if (creatureView && camera && controls) {
+		const view = followed();
+		if (view && camera && controls) {
 			// Follow the critter from whichever side the player is looking.
 			const k = 1 - Math.exp(-delta * 3);
-			focus.lerp(creatureView.com, k);
+			focus.lerp(view.com, k);
 			tmp.copy(focus).sub(prevFocus);
 			camera.position.add(tmp);
 			controls.target.add(tmp);
 			prevFocus.copy(focus);
 			controls.update();
 		}
-		if (sun && creatureView) {
-			sun.position.copy(creatureView.com).add(tmp.set(2.5, 6, 2));
-			sun.target.position.copy(creatureView.com);
+		if (sun && view) {
+			sun.position.copy(view.com).add(tmp.set(2.5, 6, 2));
+			sun.target.position.copy(view.com);
 			sun.target.updateMatrixWorld();
 		}
 	});
@@ -161,6 +177,6 @@
 {#if creatureView}
 	<T is={creatureView.group} />
 {/if}
-{#if ghostView}
-	<T is={ghostView.group} />
-{/if}
+{#each rivalViews as { id, view } (id)}
+	<T is={view.group} />
+{/each}

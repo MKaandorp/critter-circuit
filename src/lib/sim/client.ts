@@ -4,7 +4,7 @@ import type { EvaluateRequest, WorkerResponse } from './protocol.ts';
 
 /**
  * Promise wrapper around one simulation worker. Each runner owns its own
- * worker so that the main brain and a ghost brain can simulate in parallel,
+ * worker so that the main brain and the brains it races can simulate in parallel,
  * fully independently.
  */
 export class SimRunner {
