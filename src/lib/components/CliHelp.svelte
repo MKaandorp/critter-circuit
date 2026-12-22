@@ -1,31 +1,27 @@
 <script lang="ts">
-	let { challengeUrl }: { challengeUrl: string } = $props();
-	const prompt = $derived(`Solve this challenge: ${challengeUrl}
+	import { agentPrompt } from '../agent-prompt.ts';
 
-Inspect the creature and its physical capabilities.
-Develop a brain that maximizes the score.
-Run experiments and analyze the results.
-Write your own optimization scripts if useful.
-Keep improving the solution until progress stagnates.
-Return the best shareable solution URL.`);
+	let { challengeUrl }: { challengeUrl: string } = $props();
+	const prompt = $derived(challengeUrl ? agentPrompt(challengeUrl) : '');
 </script>
 
-<h3>Compete with your coding agent</h3>
-<p>Clone the repository, run <code>pnpm install</code>, then give your agent this prompt:</p>
+<h3>Let your AI solve it</h3>
+<p>
+	Give this prompt to an assistant that can run code, such as Claude Code or Codex. There is nothing
+	to install: it downloads the simulator as one file and returns a solution link.
+</p>
 <pre data-testid="agent-prompt">{prompt}</pre>
 
-<h3>CLI</h3>
-<pre>./creature inspect "&lt;url&gt;"
-./creature evaluate "&lt;url&gt;" brain.js --json
-./creature evaluate "&lt;url&gt;" brain.ts --telemetry
-./creature share "&lt;url&gt;" brain.js
-./creature extract "&lt;solution-url&gt;" &gt; brain.js
-./creature benchmark "&lt;url&gt;" brain.js</pre>
+<h3>Command line</h3>
+<pre>node creature.mjs inspect "&lt;url&gt;"
+node creature.mjs evaluate "&lt;url&gt;" brain.js --json
+node creature.mjs evaluate "&lt;url&gt;" brain.js --telemetry
+node creature.mjs optimize "&lt;url&gt;" brain.js --seconds 30
+node creature.mjs share "&lt;url&gt;" brain.js</pre>
 <p>
-	The CLI decodes URLs locally and runs exactly the same physics and sandbox as this page, so scores
-	match. For optimization loops, import <code>createEvaluator</code> from
-	<code>packages/simulation</code>
-	and evaluate hundreds of brains per process. See <code>AGENTS.md</code> and <code>docs/</code>.
+	It runs exactly the same physics and sandbox as this page, so scores match. Search scripts can
+	import <code>createEvaluatorPool</code> from <code>creature.mjs</code> to test dozens of brains per
+	second.
 </p>
 
 <style>

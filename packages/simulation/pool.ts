@@ -30,6 +30,16 @@ interface Job {
 	reject: (e: Error) => void;
 }
 
+let workerUrl = new URL('./pool-worker.ts', import.meta.url);
+
+/** Tells a bundle that contains both sides that it was started as a pool worker. */
+export const POOL_WORKER_ARG = 'critter-pool-worker';
+
+/** For bundles, where the worker does not live in its own file. */
+export function setPoolWorkerUrl(url: URL) {
+	workerUrl = url;
+}
+
 export async function createEvaluatorPool(
 	challenge: Challenge,
 	options: { workers?: number } = {}
@@ -37,7 +47,6 @@ export async function createEvaluatorPool(
 	// Validate on the main thread first so errors surface immediately.
 	await prepare(challenge);
 	const size = Math.max(1, options.workers ?? Math.max(1, availableParallelism() - 1));
-	const url = new URL('./pool-worker.ts', import.meta.url);
 	const workers: Worker[] = [];
 	const idle: Worker[] = [];
 	const queue: Job[] = [];
@@ -55,8 +64,9 @@ export async function createEvaluatorPool(
 
 	await Promise.all(
 		Array.from({ length: size }, () => {
-			const w = new Worker(url, {
+			const w = new Worker(workerUrl, {
 				workerData: JSON.parse(JSON.stringify(challenge)) as Challenge,
+				argv: [POOL_WORKER_ARG],
 				execArgv: ['--disable-warning=ExperimentalWarning']
 			});
 			workers.push(w);

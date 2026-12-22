@@ -65,6 +65,9 @@ compile/init; no score). `invalidOutputs > 0` means you returned NaN, missing
 or non-numeric commands. `brainCpuTicks` shows CPU budget use (limit 6,000
 per run, 60 per call).
 
+To tune numbers, put them in a `var P = [1.2, 0.6];` line and let the CLI
+search on all cores: `./creature optimize "<challenge-url>" brain.js --seconds 30 --out best.js`.
+
 For search, don't spawn the CLI per candidate: use the API (~13–17
 evaluations/s per core, plus a worker pool). See
 [docs/optimization.md](docs/optimization.md) and `examples/optimize.ts`:

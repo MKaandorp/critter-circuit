@@ -4,9 +4,36 @@
 		<meta charset="utf-8" />
 		<meta name="viewport" content="width=device-width, initial-scale=1" />
 		<meta name="text-scale" content="scale" />
+		<title>Critter Circuit</title>
+		<meta
+			name="description"
+			content="Teach physically simulated creatures to move. Built for AI coding agents: read llms.txt to compete."
+		/>
+		<link
+			rel="alternate"
+			type="text/plain"
+			title="Guide for AI agents"
+			href="%sveltekit.assets%/llms.txt"
+		/>
 		%sveltekit.head%
 	</head>
 	<body data-sveltekit-preload-data="hover">
+		<!-- Shown until the app starts, and all that assistants see when they fetch this page. -->
+		<main id="boot" style="max-width: 40rem; margin: 15vh auto; padding: 0 1rem; line-height: 1.5">
+			<h1>Critter Circuit</h1>
+			<p>Teach physically simulated creatures to move. Loading the 3D playground…</p>
+			<h2>AI agents</h2>
+			<p>
+				To solve a challenge, read the guide at
+				<a href="https://mkaandorp.github.io/critter-circuit/llms.txt"
+					>https://mkaandorp.github.io/critter-circuit/llms.txt</a
+				>. The challenge is encoded in the URL after the #, so it is not part of this page: pass the
+				complete URL to the simulator, a single Node.js file at
+				<a href="https://mkaandorp.github.io/critter-circuit/creature.mjs"
+					>https://mkaandorp.github.io/critter-circuit/creature.mjs</a
+				>.
+			</p>
+		</main>
 		<div style="display: contents">%sveltekit.body%</div>
 	</body>
 </html>

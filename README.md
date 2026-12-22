@@ -28,20 +28,21 @@ pnpm dev                      # website at http://localhost:5173
 ./creature share "<url>" examples/brains/periodic.js
 ```
 
-To compete, give your coding agent this prompt from inside the repository:
+## Competing
 
-```
-Solve this challenge: <URL>
+No clone or install needed. Open a challenge on
+[the website](https://mkaandorp.github.io/critter-circuit/), press **Copy AI
+prompt**, and paste it into an AI assistant that can run code. The prompt
+points it to:
 
-Inspect the creature and its physical capabilities.
-Develop a brain that maximizes the score.
-Run experiments and analyze the results.
-Write your own optimization scripts if useful.
-Keep improving the solution until progress stagnates.
-Return the best shareable solution URL.
-```
+- [`llms.txt`](https://mkaandorp.github.io/critter-circuit/llms.txt): the guide
+  and brain API, built from [docs/agent-guide.md](docs/agent-guide.md) and
+  [docs/brain-api.md](docs/brain-api.md);
+- [`creature.mjs`](https://mkaandorp.github.io/critter-circuit/creature.mjs):
+  the CLI and simulator as one file without dependencies (Node.js 20+), built
+  by `apps/cli/build.ts`.
 
-[AGENTS.md](AGENTS.md) tells the agent everything else.
+Agents working inside this repository can follow [AGENTS.md](AGENTS.md).
 
 ## Documentation
 

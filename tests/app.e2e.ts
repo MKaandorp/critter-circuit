@@ -82,6 +82,29 @@ test('shows brain errors', async ({ page }) => {
 	await expect(page.getByTestId('brain-error')).toContainText('SyntaxError', { timeout: 60_000 });
 });
 
+test('gives AI assistants everything they need to compete', async ({ page, request }) => {
+	// Without JavaScript, as an assistant fetching the page would see it.
+	const html = await (await request.get('/')).text();
+	expect(html).toContain('critter-circuit/llms.txt');
+
+	await page.goto('/');
+	await browserScore(page);
+	await expect(page.locator('#boot')).toHaveCount(0);
+	await page.context().grantPermissions(['clipboard-read', 'clipboard-write']);
+	await page.getByTestId('copy-prompt').click();
+	await expect(page.getByText('Prompt copied')).toBeVisible();
+	const prompt = await page.evaluate(() => navigator.clipboard.readText());
+
+	const challenge = decodeUrl(/^http\S+#\S+$/m.exec(prompt)![0]);
+	expect(challenge.creature.name).toBe('Pebble');
+	const guide = await request.get(/http\S+llms\.txt/.exec(prompt)![0]);
+	expect(guide.ok()).toBe(true);
+	expect(await guide.text()).toContain('# Brain API');
+	const cli = await request.get(/http\S+creature\.mjs/.exec(prompt)![0]);
+	expect(cli.ok()).toBe(true);
+	expect(await cli.text()).toContain('creature optimize');
+});
+
 test('explains malformed URLs', async ({ page }) => {
 	await page.goto('/#/1/notvalid/alsonot');
 	await expect(page.getByRole('alert')).toContainText('segment');

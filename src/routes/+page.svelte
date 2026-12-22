@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
+	import { agentPrompt } from '../lib/agent-prompt.ts';
 	import { App } from '../lib/app.svelte.ts';
 	import Viewport from '../lib/components/Viewport.svelte';
 	import CodeEditor from '../lib/components/CodeEditor.svelte';
@@ -13,6 +14,7 @@
 	let compareInput = $state('');
 
 	onMount(() => {
+		document.getElementById('boot')?.remove();
 		app.loadFromLocation();
 		void app.run();
 		const onHash = () => {
@@ -39,14 +41,6 @@
 	const fmt = (x: number, d = 2) => (Number.isFinite(x) ? x.toFixed(d) : '–');
 	const speeds = [0.1, 0.25, 0.5, 1, 2, 4];
 </script>
-
-<svelte:head>
-	<title>Critter Circuit</title>
-	<meta
-		name="description"
-		content="Teach physically simulated creatures to move. Built for AI coding agents."
-	/>
-</svelte:head>
 
 <div class="app">
 	<header>
@@ -106,6 +100,14 @@
 		</div>
 		<div class="share">
 			<SizeMeter sizes={app.sizes} />
+			<button
+				class="primary"
+				title="Copy a prompt that lets your AI assistant solve this challenge"
+				onclick={() => app.copy(agentPrompt(app.challengeUrl), 'Prompt')}
+				data-testid="copy-prompt"
+			>
+				Copy AI prompt
+			</button>
 			<button
 				onclick={() => app.copy(app.challengeUrl, 'Challenge URL')}
 				data-testid="copy-challenge"
@@ -207,7 +209,7 @@
 			<nav class="tabs">
 				<button class={{ on: tab === 'brain' }} onclick={() => (tab = 'brain')}>Brain</button>
 				<button class={{ on: tab === 'api' }} onclick={() => (tab = 'api')}>API</button>
-				<button class={{ on: tab === 'cli' }} onclick={() => (tab = 'cli')}>CLI</button>
+				<button class={{ on: tab === 'cli' }} onclick={() => (tab = 'cli')}>AI agent</button>
 				<button class={{ on: tab === 'race' }} onclick={() => (tab = 'race')}>Race</button>
 			</nav>
 
