@@ -11,7 +11,7 @@ ${challengeUrl}
    If you have no internet access, ask me to attach both files.
 3. Start with: node creature.mjs inspect "<challenge URL>"
 4. Iterate quickly: write a brain, evaluate it, find out why it falls short, improve it. Try different ways of moving, and write your own search scripts to test many brains at once.
-5. When progress stagnates, run "node creature.mjs share" and give me the complete solution URL and its score.
+5. When progress stagnates, run "node creature.mjs share" and give me the complete solution URL, its score and the critter's name.
 
 Only report scores measured by the simulator. If you can't run code, tell me instead of guessing.`;
 }

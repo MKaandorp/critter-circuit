@@ -84,6 +84,6 @@ node creature.mjs share "<challenge-url>" brain.js
 ```
 
 Stop when progress stagnates. Give the user the complete solution URL that
-`share` prints, unshortened, together with its score and a sentence on how the
-creature moves. The brain must be at most 2,048 bytes compressed; `share` warns
+`share` prints, unshortened, together with its score, the critter's name (such as
+"a Mosswump named Pipkin", derived from its body and brain) and a sentence on how it moves. The brain must be at most 2,048 bytes compressed; `share` warns
 if it is larger.

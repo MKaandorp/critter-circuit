@@ -204,7 +204,6 @@ export interface EyeDef {
 }
 
 export interface CreatureDef {
-	name: string;
 	bodies: BodyDef[];
 	joints: JointDef[];
 	sensors: SensorDef;

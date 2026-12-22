@@ -31,11 +31,15 @@
 		</div>
 		{#if ghostProgress !== null}
 			<div class="distance ghost">
-				<span class="label">ghost</span>
+				<span class="label">{app.ghostCritter?.name}</span>
 				<span class="value">{ghostProgress.toFixed(2)}<small> m</small></span>
 			</div>
 		{/if}
 		<div class="clock">{app.time.toFixed(2)} / {app.duration.toFixed(0)} s</div>
+	</div>
+	<div class="critter" data-testid="critter-name">
+		<i style:background={app.critter.color}></i>
+		{app.critter.title}
 	</div>
 	{#if app.running}
 		<div class="busy">simulating…</div>
@@ -97,6 +101,25 @@
 		font-variant-numeric: tabular-nums;
 		font-size: 13px;
 		font-weight: 600;
+	}
+	.critter {
+		position: absolute;
+		left: 14px;
+		bottom: 14px;
+		display: flex;
+		align-items: center;
+		gap: 8px;
+		background: rgb(255 255 255 / 0.85);
+		backdrop-filter: blur(6px);
+		border-radius: 999px;
+		padding: 6px 14px 6px 8px;
+		font-size: 15px;
+		font-weight: 700;
+	}
+	.critter i {
+		width: 16px;
+		height: 16px;
+		border-radius: 50%;
 	}
 	.busy {
 		position: absolute;

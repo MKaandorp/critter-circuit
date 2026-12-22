@@ -15,8 +15,8 @@ describe('load and acceleration sensors', () => {
 	it.each([1, 4, 8])(
 		'measures body weight when standing still (%i solver iterations)',
 		async (solverIterations) => {
-			const creature = creaturePreset('pebble');
-			// Every body: with 1 solver iteration Pebble sags onto its belly.
+			const creature = creaturePreset('quadruped');
+			// Every body: with 1 solver iteration The quadruped sags onto its belly.
 			creature.sensors.load = creature.bodies.map((_, i) => i);
 			creature.sensors.acc = true;
 			const world = normalizeWorld({ sim: { solverIterations, duration: 3 } });
@@ -30,7 +30,7 @@ describe('load and acceleration sensors', () => {
 	);
 
 	it('feels free fall, then the landing', async () => {
-		const r = await evaluateBrain({ world: flat, creature: creaturePreset('hopper') }, STAND, {
+		const r = await evaluateBrain({ world: flat, creature: creaturePreset('biped') }, STAND, {
 			telemetry: true
 		});
 		const { acc, loads } = r.telemetry!;
@@ -43,15 +43,18 @@ describe('load and acceleration sensors', () => {
 	it('gives brains the values, and only when the creature has the sensors', async () => {
 		const probe =
 			'function init(c) { console.log(JSON.stringify([c.sensors.acc, c.sensors.load])); } function think(s) { if (!s.t) console.log(JSON.stringify([s.acc, s.load])); return []; }';
-		const hopper = await evaluateBrain({ world: flat, creature: creaturePreset('hopper') }, probe);
-		expect(hopper.logs.join()).toContain('[true,["l_foot","r_foot"]]');
-		expect(hopper.logs.join()).toContain('[[0,0,0],[0,0]]');
-		const pebble = await evaluateBrain({ world: flat, creature: creaturePreset('pebble') }, probe);
-		expect(pebble.logs.join()).not.toMatch(/true|foot|0,0/);
+		const biped = await evaluateBrain({ world: flat, creature: creaturePreset('biped') }, probe);
+		expect(biped.logs.join()).toContain('[true,["l_foot","r_foot"]]');
+		expect(biped.logs.join()).toContain('[[0,0,0],[0,0]]');
+		const quadruped = await evaluateBrain(
+			{ world: flat, creature: creaturePreset('quadruped') },
+			probe
+		);
+		expect(quadruped.logs.join()).not.toMatch(/true|foot|0,0/);
 	});
 
 	it('does not disturb the physics', async () => {
-		const plain = creaturePreset('pebble');
+		const plain = creaturePreset('quadruped');
 		const sensing = normalizeCreature({
 			...plain,
 			sensors: { ...plain.sensors, acc: true, load: [2, 4, 6, 8] }
@@ -76,7 +79,7 @@ describe('Obstacle Course walls', () => {
 					var k = m * 4, h = P[k] - 0.657 * s.g[0] - 0.166 * s.w[2];
 					return [h, P[k + 1], P[k + 2], h, P[k + 1], P[k + 2], P[k + 3]];
 				}`;
-			const r = await evaluateBrain({ world, creature: creaturePreset('hopper') }, brain);
+			const r = await evaluateBrain({ world, creature: creaturePreset('biped') }, brain);
 			return Math.abs(r.lateralDisplacement);
 		};
 		const { obstacles } = worldPreset('course');

@@ -20,6 +20,7 @@ import {
 	type DecodedUrl
 } from '../../packages/serialization/index.ts';
 import { BrainSandbox, loadQuickJS } from '../../packages/brain-runtime/index.ts';
+import { critterIdentity } from '../../packages/identity/index.ts';
 import { ValidationError } from '../../packages/challenges/schema.ts';
 import {
 	createEvaluator,
@@ -40,7 +41,7 @@ Usage:
   creature benchmark <challenge-url> <brain.js> [--runs N] [--json]
   creature size     <url> [--json]
   creature compare  <solution-url-a> <solution-url-b> [--json]
-  creature challenges [--world flat|uphill|course] [--creature pebble|tripod|noodle|hopper] [--base URL]
+  creature challenges [--world flat|uphill|course] [--creature quadruped|tripod|snake|biped] [--base URL]
 
 Notes:
   - Pass "-" as the brain path to read the brain from stdin.
@@ -238,7 +239,9 @@ async function cmdEvaluate(args: Args) {
 		writeFileSync(args.flags['telemetry-file'], JSON.stringify(tel));
 	}
 	const size = brainSize(brain);
+	const critter = critterIdentity(decoded.creature, brain).title;
 	const payload = {
+		critter,
 		...summarize(r),
 		challengeId: challengeId(decoded),
 		brainBytes: size.bytes,
@@ -247,6 +250,7 @@ async function cmdEvaluate(args: Args) {
 	};
 	if (args.flags.json) json(payload);
 	else {
+		out(`critter         ${critter}`);
 		out(formatResult(r));
 		out(`brain size      ${size.bytes}/${size.limit} bytes compressed`);
 		if (tel && args.flags.telemetry && !args.flags['telemetry-file']) out(JSON.stringify(tel));
@@ -268,8 +272,10 @@ async function cmdShare(args: Args) {
 	const ev = await createEvaluator(decoded);
 	const r = await ev.evaluate(brain);
 	ev.dispose();
+	const critter = critterIdentity(decoded.creature, brain).title;
 	const payload = {
 		url: solution,
+		critter,
 		score: round(r.score),
 		status: r.status,
 		...(r.error ? { error: r.error } : {}),
@@ -286,7 +292,7 @@ async function cmdShare(args: Args) {
 	else {
 		out(solution);
 		process.stderr.write(
-			`score ${round(r.score)} m (${r.status}); ${sizes.segments.map((s) => `${s.name} ${s.bytes}/${s.limit} B`).join(', ')}; URL ${sizes.urlLength} chars\n`
+			`${critter}: score ${round(r.score)} m (${r.status}); ${sizes.segments.map((s) => `${s.name} ${s.bytes}/${s.limit} B`).join(', ')}; URL ${sizes.urlLength} chars\n`
 		);
 	}
 }
@@ -329,7 +335,11 @@ async function cmdCompare(args: Args) {
 		const ev = await createEvaluator(d);
 		const r = await ev.evaluate(d.brain);
 		ev.dispose();
-		results[k] = { score: round(r.score), status: r.status };
+		results[k] = {
+			critter: critterIdentity(d.creature, d.brain).title,
+			score: round(r.score),
+			status: r.status
+		};
 	}
 	if (args.flags.json) json(results);
 	else {
@@ -404,7 +414,7 @@ function cmdChallenges(args: Args) {
 	const base = typeof args.flags.base === 'string' ? args.flags.base : DEFAULT_SITE;
 	if (args.flags.world || args.flags.creature) {
 		const w = worldPreset(String(args.flags.world ?? 'flat'));
-		const c = creaturePreset(String(args.flags.creature ?? 'pebble'));
+		const c = creaturePreset(String(args.flags.creature ?? 'quadruped'));
 		out(encodeChallenge({ world: w, creature: c }, base));
 		return;
 	}

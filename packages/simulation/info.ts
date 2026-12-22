@@ -11,7 +11,6 @@ export function creatureInfo(challenge: Challenge) {
 	const hinges = c.joints.filter((j) => j.type === 'hinge');
 	const s = c.sensors;
 	return {
-		name: c.name,
 		bodies: c.bodies.map((b, i) => ({
 			index: i,
 			name: b.name,

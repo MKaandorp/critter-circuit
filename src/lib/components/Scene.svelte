@@ -37,6 +37,12 @@
 		return () => c.dispose();
 	});
 
+	// Separate from building the view, so a new brain doesn't reset the camera.
+	$effect(() => creatureView?.setColors(app.critter.colors));
+	$effect(() => {
+		if (app.ghostCritter) ghostView?.setColors(app.ghostCritter.colors);
+	});
+
 	$effect(() => {
 		if (!app.ghost?.result?.replay) {
 			ghostView = undefined;

@@ -10,7 +10,6 @@ import type { Replay } from '../../../packages/simulation/engine.ts';
 
 export interface CreatureViewOptions {
 	ghost?: boolean;
-	ghostColor?: string;
 }
 
 interface Eye {
@@ -32,6 +31,7 @@ const tmpV2 = new THREE.Vector3();
 export class CreatureView {
 	readonly group = new THREE.Group();
 	readonly bodies: THREE.Object3D[] = [];
+	private skins: THREE.MeshStandardMaterial[] = [];
 	private eyes: Eye[] = [];
 	private masses: number[];
 	private totalMass: number;
@@ -52,15 +52,15 @@ export class CreatureView {
 			} else {
 				geo = new THREE.CapsuleGeometry(b.size[0], b.size[1], 8, 16);
 			}
-			const color = ghost ? (opts.ghostColor ?? '#7aa7ff') : b.color;
 			const mat = new THREE.MeshStandardMaterial({
-				color,
+				color: b.color,
 				roughness: 0.55,
 				metalness: 0.0,
 				transparent: ghost,
-				opacity: ghost ? 0.38 : 1,
+				opacity: ghost ? 0.45 : 1,
 				depthWrite: !ghost
 			});
+			this.skins.push(mat);
 			const mesh = new THREE.Mesh(geo, mat);
 			mesh.castShadow = !ghost;
 			mesh.receiveShadow = !ghost;
@@ -105,6 +105,11 @@ export class CreatureView {
 				eye
 			});
 		}
+	}
+
+	/** Colour each body, in body order. */
+	setColors(colors: string[]) {
+		this.skins.forEach((skin, i) => skin.color.set(colors[i]));
 	}
 
 	/** Apply recorded transforms at time t (seconds), interpolating between frames. */

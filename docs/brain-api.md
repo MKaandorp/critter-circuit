@@ -60,7 +60,7 @@ what order.
   which coincides with the creature frame at spawn (yaw 0).
 - Joint angle: rotation of the child body relative to the parent body about
   the joint axis, **right-hand rule**, measured from the spawn pose (0 at
-  spawn). For Pebble, every hinge axis is +Z, so a positive hip angle swings
+  spawn). For the quadruped, every hinge axis is +Z, so a positive hip angle swings
   the foot **forward** (+X).
 - Angular velocity `v[i]` uses the same sign as `a[i]`.
 - `acc` and `load` are means over the time since the previous `think`, so a
@@ -123,7 +123,6 @@ and `t`, the simulated time of the failure.
 
 ```js
 {
-  name: "Pebble",
   bodies: [{ index, name, shape, size, mass }, ...],
   actuators: [{ index, name, parent, child, axis, min, max, maxTorque, maxSpeed }, ...], // min/max in radians
   sensors: { a: 8, v: 8, c: ["fl_shin", ...], g: true, w: true, d: true, r: [{ body, from, dir, range }] },

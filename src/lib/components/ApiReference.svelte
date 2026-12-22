@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { speciesName } from '../../../packages/identity/index.ts';
 	import type { CreatureDef, WorldDef } from '../../../packages/challenges/index.ts';
 
 	let { creature, world }: { creature: CreatureDef; world: WorldDef } = $props();
@@ -62,7 +63,7 @@ function think(s) &#123; return [/* {hinges.length} numbers in [-1, 1] */]; &#12
 	</tbody>
 </table>
 
-<h3>Actuators ({creature.name})</h3>
+<h3>Actuators ({speciesName(creature)})</h3>
 <table>
 	<thead><tr><th>#</th><th>joint</th><th>range °</th><th>torque</th></tr></thead>
 	<tbody>

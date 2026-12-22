@@ -4,6 +4,7 @@
  * that each can be replaced without touching the others.
  */
 
+import { critterIdentity } from '../../packages/identity/index.ts';
 import {
 	CREATURES,
 	WORLDS,
@@ -116,6 +117,11 @@ export class App {
 	);
 	creaturePresetId = $derived(
 		CREATURES.find((c) => encodeCreature(c.def) === this.creatureSeg)?.id ?? 'custom'
+	);
+	/** Who is on screen: follows the simulated brain, not the one being edited. */
+	critter = $derived(critterIdentity(this.creature, this.result ? this.resultBrain : this.brain));
+	ghostCritter = $derived(
+		this.ghost?.brain ? critterIdentity(this.creature, this.ghost.brain) : null
 	);
 	dirty = $derived(this.brain !== this.resultBrain);
 	duration = $derived(this.world.sim.duration);

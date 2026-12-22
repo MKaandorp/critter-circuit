@@ -156,7 +156,6 @@ export function compactWorld(w: WorldDef): unknown {
 const size = num(L.minSize, L.maxSize);
 
 export const creatureSpec: Spec = obj([
-	['name', str(40), 'Critter'],
 	[
 		'bodies',
 		list(

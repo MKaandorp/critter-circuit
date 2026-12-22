@@ -7,6 +7,7 @@ import {
 import { DEG, round } from '../../packages/shared/math.ts';
 import { buildStaticBoxes, type Challenge } from '../../packages/challenges/index.ts';
 import { challengeId, type UrlSizeReport } from '../../packages/serialization/index.ts';
+import { speciesName } from '../../packages/identity/index.ts';
 import { creatureInfo } from '../../packages/simulation/info.ts';
 
 export function inspectChallenge(challenge: Challenge, sizes: UrlSizeReport) {
@@ -73,7 +74,7 @@ export function inspectChallenge(challenge: Challenge, sizes: UrlSizeReport) {
 				'right-handed, +Y up, objective heading 0 = +X; root-local frame = frame of body 0'
 		},
 		creature: {
-			name: c.name,
+			species: speciesName(c),
 			totalMass: round(c.bodies.reduce((a, b) => a + b.mass, 0)),
 			bodies: c.bodies.map((b, i) => ({
 				index: i,
@@ -173,7 +174,7 @@ export function formatInspect(r: ReturnType<typeof inspectChallenge>): string {
 	L.push(`  ${s.coordinateSystem}`);
 	L.push('');
 	L.push(
-		`CREATURE  ${r.creature.name}, ${r.creature.bodies.length} bodies, total mass ${r.creature.totalMass} kg`
+		`CREATURE  ${r.creature.species}, ${r.creature.bodies.length} bodies, total mass ${r.creature.totalMass} kg`
 	);
 	for (const b of r.creature.bodies) {
 		L.push(

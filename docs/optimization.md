@@ -57,17 +57,17 @@ Results are identical to sequential evaluation (tested).
 Apple Silicon laptop, Node 22.23, `creature benchmark … --runs 20` with
 `examples/brains/periodic.js`:
 
-|                                                | Pebble | Tripod | Noodle |
-| ---------------------------------------------- | ------ | ------ | ------ |
-| complete 10 s evaluation                       | 76 ms  | 62 ms  | 58 ms  |
-| of which physics                               | 59 ms  | 48 ms  | 45 ms  |
-| of which brain (300 `think` calls)             | 15 ms  | 12 ms  | 12 ms  |
-| sandbox start (new runtime + compile + `init`) | 1.2 ms | 1.1 ms | 1.1 ms |
-| world build                                    | 0.6 ms | 0.6 ms | 0.6 ms |
-| with telemetry + replay                        | 71 ms  | 61 ms  | 59 ms  |
-| evaluations / s, one core                      | 13     | 16     | 17     |
+|                                                | Quadruped | Tripod | Snake  |
+| ---------------------------------------------- | --------- | ------ | ------ |
+| complete 10 s evaluation                       | 76 ms     | 62 ms  | 58 ms  |
+| of which physics                               | 59 ms     | 48 ms  | 45 ms  |
+| of which brain (300 `think` calls)             | 15 ms     | 12 ms  | 12 ms  |
+| sandbox start (new runtime + compile + `init`) | 1.2 ms    | 1.1 ms | 1.1 ms |
+| world build                                    | 0.6 ms    | 0.6 ms | 0.6 ms |
+| with telemetry + replay                        | 71 ms     | 61 ms  | 59 ms  |
+| evaluations / s, one core                      | 13        | 16     | 17     |
 
-With `createEvaluatorPool` on 9 worker threads, Pebble reached 13.9 ms per
+With `createEvaluatorPool` on 9 worker threads, the quadruped reached 13.9 ms per
 evaluation amortized (~70 evaluations/s, 700 simulated seconds per wall
 second). One-off costs per process: Rapier init ~40 ms, QuickJS init ~15 ms.
 

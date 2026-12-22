@@ -11,7 +11,7 @@ import {
 import { dcos, dsin, datan2, qeulerDeg, qrot, qtwist } from '../shared/math.ts';
 
 const base = () =>
-	structuredClone(creaturePreset('pebble')) as unknown as Record<string, unknown> & {
+	structuredClone(creaturePreset('quadruped')) as unknown as Record<string, unknown> & {
 		bodies: Record<string, unknown>[];
 		joints: Record<string, unknown>[];
 		sensors: Record<string, unknown>;

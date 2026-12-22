@@ -20,7 +20,7 @@ const run = (args: string[], input?: string) =>
 		cwd: ROOT
 	});
 
-const challenge = { world: worldPreset('flat'), creature: creaturePreset('pebble') };
+const challenge = { world: worldPreset('flat'), creature: creaturePreset('quadruped') };
 const URL = encodeChallenge(challenge, 'https://example.com/');
 const dir = mkdtempSync(join(tmpdir(), 'critter-cli-'));
 const brainPath = join(dir, 'brain.js');

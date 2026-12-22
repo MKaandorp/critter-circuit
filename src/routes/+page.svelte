@@ -7,6 +7,7 @@
 	import SizeMeter from '../lib/components/SizeMeter.svelte';
 	import ApiReference from '../lib/components/ApiReference.svelte';
 	import CliHelp from '../lib/components/CliHelp.svelte';
+	import { speciesName } from '../../packages/identity/index.ts';
 	import { CREATURES, WORLDS } from '../../packages/challenges/index.ts';
 
 	const app = new App();
@@ -41,6 +42,10 @@
 	const fmt = (x: number, d = 2) => (Number.isFinite(x) ? x.toFixed(d) : '–');
 	const speeds = [0.1, 0.25, 0.5, 1, 2, 4];
 </script>
+
+<svelte:head>
+	<title>{app.critter.title} · Critter Circuit</title>
+</svelte:head>
 
 <div class="app">
 	<header>
@@ -91,9 +96,11 @@
 					onchange={(e) => app.selectCreature(e.currentTarget.value)}
 					data-testid="creature-select"
 				>
-					{#each CREATURES as c (c.id)}<option value={c.id}>{c.label}</option>{/each}
+					{#each CREATURES as c (c.id)}<option value={c.id} title={c.blurb}>
+							{speciesName(c.def)}
+						</option>{/each}
 					{#if app.creaturePresetId === 'custom'}<option value="custom">
-							{app.creature.name} (custom)
+							{app.critter.species} (custom)
 						</option>{/if}
 				</select>
 			</label>
@@ -200,7 +207,9 @@
 					<div><span>sim time</span>{fmt(r.simulationTimeMs, 0)} ms</div>
 				{/if}
 				{#if app.ghost?.result}
-					<div class="ghost-score"><span>ghost</span>{fmt(app.ghost.result.score)} m</div>
+					<div class="ghost-score">
+						<span>{app.ghostCritter?.name}</span>{fmt(app.ghost.result.score)} m
+					</div>
 				{/if}
 			</div>
 		</section>
@@ -296,9 +305,13 @@
 							{/if}
 						{:else if app.ghost.result}
 							<div class="versus">
-								<div><span>you</span><strong>{r ? fmt(r.score) : '–'} m</strong></div>
+								<div>
+									<span>{app.critter.name}</span><strong>{r ? fmt(r.score) : '–'} m</strong>
+								</div>
 								<div class="g">
-									<span>ghost</span><strong>{fmt(app.ghost.result.score)} m</strong>
+									<span>{app.ghostCritter?.name}</span><strong>
+										{fmt(app.ghost.result.score)} m
+									</strong>
 								</div>
 							</div>
 							<button onclick={() => app.ghost && (app.brain = app.ghost.brain)}>

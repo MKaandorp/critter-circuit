@@ -47,6 +47,12 @@ canonical text, and the **challenge identity** (`challengeId`, shown by
 `creature inspect`) is a hash of the canonical world and creature. It does
 not depend on how a segment was compressed or on the site in the URL.
 
+The website and CLI also derive a **name and colour** (`packages/identity`), as
+in "a Mosswump named Pipkin". The species follows from the canonical creature
+code, the individual's name and colour from the brain source. Definitions have
+no name field: names can't be chosen. The colours in the creature definition set the
+light and dark parts, the brain sets the hue.
+
 Scores are never stored in URLs; they are always recomputed.
 
 ## Coordinates and units
@@ -116,7 +122,6 @@ sideways motion and path length do not count.
 
 ```jsonc
 {
-	"name": "Critter",
 	"bodies": [
 		/* 1–24 */ {
 			"name": "torso", // unique
@@ -200,9 +205,12 @@ pairs do (self-collision is on).
 
 - worlds: **Flat Sprint**, **Uphill Sprint** (an 8° ramp from x = 1.5 m),
   **Obstacle Course** (scattered pebbles, low steps and a ledge, between walls);
-- creatures: **Pebble** (quadruped, 8 actuators), **Tripod** (three radial
-  legs, 6 actuators), **Noodle** (legless 6-segment snake, 5 actuators with
-  alternating yaw/pitch axes), **Hopper** (two legs and a tail, 7 actuators,
+- creatures: **quadruped** (8 actuators), **tripod** (three radial
+  legs, 6 actuators), **snake** (legless, 6 segments, 5 actuators with
+  alternating yaw/pitch axes), **biped** (two jumping legs and a tail, 7 actuators,
   senses acceleration and the load on its feet).
+
+The CLI selects creatures by these body plans (`--creature biped`). Creatures
+have no name in their definition: what players see is the derived species.
 
 Measured compressed sizes: worlds 24–183 B, creatures 420–511 B.

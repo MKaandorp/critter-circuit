@@ -9,7 +9,7 @@ import {
 } from '../challenges/index.ts';
 import { createEvaluator } from './index.ts';
 
-const challenge = (w = 'flat', c = 'pebble'): Challenge => ({
+const challenge = (w = 'flat', c = 'quadruped'): Challenge => ({
 	world: worldPreset(w),
 	creature: creaturePreset(c)
 });
@@ -79,7 +79,7 @@ describe('physics plausibility', () => {
 
 	it('runs every built-in challenge', async () => {
 		for (const w of WORLDS) {
-			const ev = await createEvaluator({ world: w.def, creature: creaturePreset('pebble') });
+			const ev = await createEvaluator({ world: w.def, creature: creaturePreset('quadruped') });
 			const r = await ev.evaluate(sine(8));
 			expect(r.status).toBe('ok');
 			expect(Number.isFinite(r.score)).toBe(true);
@@ -148,7 +148,7 @@ describe('scoring and replay', () => {
 		const w = normalizeWorld({ objective: { type: 'forward', heading: 180 } });
 		const forward = await (await createEvaluator(challenge())).evaluate(sine(8));
 		const backward = await (
-			await createEvaluator({ world: w, creature: creaturePreset('pebble') })
+			await createEvaluator({ world: w, creature: creaturePreset('quadruped') })
 		).evaluate(sine(8));
 		expect(backward.score).toBeCloseTo(-forward.score, 5);
 	});
@@ -184,7 +184,7 @@ describe('brain failures during simulation', () => {
 
 describe('validation before simulation', () => {
 	it('rejects creatures that intersect at spawn', async () => {
-		const c = creaturePreset('pebble');
+		const c = creaturePreset('quadruped');
 		c.bodies[2].pos = [0.13, -0.11, 0.165]; // fl_shin moved into fr_thigh
 		await expect(createEvaluator({ world: worldPreset('flat'), creature: c })).rejects.toThrow(
 			/overlap|spawns|anchor/
@@ -193,9 +193,9 @@ describe('validation before simulation', () => {
 
 	it('rejects spawning inside obstacles', async () => {
 		const w = normalizeWorld({ obstacles: [{ type: 'box', pos: [0, 0.2, 0], size: [1, 0.4, 1] }] });
-		await expect(createEvaluator({ world: w, creature: creaturePreset('pebble') })).rejects.toThrow(
-			/spawns inside/
-		);
+		await expect(
+			createEvaluator({ world: w, creature: creaturePreset('quadruped') })
+		).rejects.toThrow(/spawns inside/);
 	});
 });
 
@@ -204,7 +204,7 @@ describe('repeated evaluation', () => {
 		const w = normalizeWorld({
 			sim: { physicsHz: 120, brainHz: 30, duration: 1, solverIterations: 4, pgsIterations: 2 }
 		});
-		const ev = await createEvaluator({ world: w, creature: creaturePreset('pebble') });
+		const ev = await createEvaluator({ world: w, creature: creaturePreset('quadruped') });
 		const scores: number[] = [];
 		for (let i = 0; i < 250; i++) {
 			const r = ev.evaluateSync(

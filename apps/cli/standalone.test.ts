@@ -7,7 +7,7 @@ import { creaturePreset, worldPreset } from '../../packages/challenges/index.ts'
 import { decodeUrl, encodeChallenge } from '../../packages/serialization/index.ts';
 import { evaluateBrain } from '../../packages/simulation/index.ts';
 
-const challenge = { world: worldPreset('flat'), creature: creaturePreset('pebble') };
+const challenge = { world: worldPreset('flat'), creature: creaturePreset('quadruped') };
 const URL = encodeChallenge(challenge, 'https://example.com/');
 const BRAIN =
 	'function think(s) { var o = []; for (var i = 0; i < 8; i++) o.push(Math.sin(s.t * 6 + i)); return o; }\n';

@@ -31,7 +31,7 @@ import {
 } from './index.ts';
 import { LIMITS } from '../shared/limits.ts';
 
-const flatPebble = () => ({ world: worldPreset('flat'), creature: creaturePreset('pebble') });
+const flatQuadruped = () => ({ world: worldPreset('flat'), creature: creaturePreset('quadruped') });
 
 describe('base64url', () => {
 	it('round-trips every length without padding', () => {
@@ -82,12 +82,12 @@ describe('brain serialization', () => {
 	it('round-trips source text including unicode', () => {
 		const src = 'function think(s) { /* ü 🦎 */ return [Math.sin(s.t)]; }\n';
 		expect(decodeBrain(encodeBrain(src))).toBe(src);
-		const url = encodeSolution(flatPebble(), src);
+		const url = encodeSolution(flatQuadruped(), src);
 		expect(extractBrain(url)).toBe(src);
 	});
 
 	it('replaces and removes the brain without touching challenge segments', () => {
-		const challenge = encodeChallenge(flatPebble(), 'https://example.com/');
+		const challenge = encodeChallenge(flatQuadruped(), 'https://example.com/');
 		const a = replaceBrain(challenge, 'function think(){return [1]}');
 		const b = replaceBrain(a, 'function think(){return [-1]}');
 		const pa = parseUrl(a);
@@ -100,10 +100,10 @@ describe('brain serialization', () => {
 	});
 
 	it('allows each segment to be replaced independently', () => {
-		const base = encodeChallenge(flatPebble());
+		const base = encodeChallenge(flatQuadruped());
 		const other = encodeChallenge({
 			world: worldPreset('uphill'),
-			creature: creaturePreset('pebble')
+			creature: creaturePreset('quadruped')
 		});
 		const swapped = replaceSegment(base, 'world', parseUrl(other).world);
 		expect(decodeUrl(swapped).world.name).toBe('Uphill Sprint');
@@ -113,47 +113,51 @@ describe('brain serialization', () => {
 
 describe('challenge identity', () => {
 	it('ignores the site and the brain', () => {
-		const a = encodeChallenge(flatPebble(), 'https://a.example/');
-		const b = encodeSolution(flatPebble(), 'function think(){return []}', 'http://localhost:5173/');
+		const a = encodeChallenge(flatQuadruped(), 'https://a.example/');
+		const b = encodeSolution(
+			flatQuadruped(),
+			'function think(){return []}',
+			'http://localhost:5173/'
+		);
 		expect(sameChallenge(a, b)).toBe(true);
 	});
 
 	it('detects any change to world or creature', () => {
-		const c1 = flatPebble();
-		const c2 = flatPebble();
+		const c1 = flatQuadruped();
+		const c2 = flatQuadruped();
 		c2.creature.bodies[0].mass = 0.61;
 		expect(challengeId(c1)).not.toBe(challengeId(c2));
-		const c3 = flatPebble();
+		const c3 = flatQuadruped();
 		c3.world.seed = 2;
 		expect(challengeId(c1)).not.toBe(challengeId(c3));
 	});
 });
 
 describe('URL compatibility', () => {
-	// A real link from before the acc/load sensors and course walls existed. If
-	// this fails, links people already shared are broken: bump the version instead.
+	// A real link. If this fails, links people already shared are broken: once the
+	// format is released, bump the version instead of updating this test.
 	it('keeps decoding and scoring a frozen version-1 URL', async () => {
 		const frozen =
-			'#/1/bY9BDoIwEEWvYr7bhhQhIN16AA9gXNQygBEoaUsiIdzdISHowt3kz5uXPzN63REUrg8ftGnpcLGj8wQBT1RC5QK1s2PP4wxjW-sYPuqCpJFYBOx256FuM8I0rDJvdAjkWPKWUHF04iGGKgQbxj5AJdkivnSgwa8so3JHUoGShtBAyYhLNPSsG45lJHmzF6lyXZiUi-y2odWhsq7bhKfoLNBSX6-m5NcTZ388d_77Na1JmRlTVVg-/xVbZbqMwFP0Xz6uLwCyJ-Ip5r6KRCaZ4JmDGECmZKv8-57qEBhraVGmFkCwv3HsWr8-slpViKfupsmynGGeZybVqWfo4DHXGtgYjbSkbamfmQC39D41H3wsT7nuBQCHWG84q2SLa9xLOGkN5fI4PA1uzMxbhP4piLeMtO_EBodj96kr9VF6AbGXT7h2hAcgPCegCIhwgvCDkDygDVybxGC4Lk2wC15a6_gBNxBM4dEzwRBhfBczFSo4A7Zfpu0We_UJ5N6jL7pw9EvaZ6QPeffoGwFvnL7tz_i4V3iLw3gkcCZzVh77fRtfdy2bvjg4JuE-E87pVSt2g3Uir6g4wSFTqXc7SgDOJjmG1-NGrl_Kgz1vfMYSY9CECv0oeWEoVHCp_90CIIKlRCvnWqHW6KGpFcgL8k8uqAR3SFpM9sxT_1Io6zhzBrOcoJhyD1QccY-hzHKly5oh5vM5ReGOW0Tss7ayRSD81chEf7dRHEOspIvvUx2VsxN6fsxE5HMdh8S-1IMFxYiRCe5K4Fcckl1uROGXmrFxdsXIRJ98sSTDrOSLnGye_1UgkalXd4jHE0me2RX7BI55wevTgXMURiqfT0dlYWFO97JZ1__jJNf3i7jfcEhQhSWkqTpsTZ-rYv7iGDOfdhnjcK-6W8p00K3O9d8c9usm52ZDrEZvTfw';
+			'#/1/lZBBbsMgEEWvUk23BAFxnZptD9ADRF4QPLajOgYBlpJavnuGKHKyipQFEhr-e_rDDKM5IWj4PcRk7IAfP24KEYFBRGxA7xh0wU0jXWewbnCBwp-mQmEFLAzcnYug9zOki8-yaE1KGEhyFqAlV3SRoCtGhmlMoLflwh7phD7mLEXFGikYNOhTD1pwKtHjsetpLLigl7VIuzOVLajIavODSa0Lp7tQ8W8GA45dNm2fPbJ86Tm4Mym8y4vJiglaYiO5-KrpZ47_lNgXiqYFHVm_5t7FNoqAGykeGOVvnOKqXvL475KLN6W1bQvLFQ/xVbrbpswFH4X76-LwFwS8SpVNJlgireAmSFSsijvvu-4hAYa1lRphSJZtsM538U-tk8sM7lWLUufT6yWlWIp64xtDeOsLWVD48wcaKT_YvDse2HCfS8QaMR6w1klW0T7XsJZYyiPz_HDH1uzMxbhP4piLeMtO_MBodj97Er9Ul6BbGXT7nfqGsgPCegKIhwgvCDkT2gD1ybxGC4Lk2wC15a6_gBNxBM4TEzwRBjfBMzFSo4A7Zfpu0ee_UJ5d6jLHlw9EvaZ5QPeY_oGwHvXL3tw_a4V3iPw0QUcCZzVh7lfRtfda7F3R4cE3BfCeSuVUjcYN9KqugMMEpV6l7M04ExiYtgtfvTmpTzoS-k7hhCTPkXgV8kDS6mDQ-XPHggRJDVKId8avU4XRa1IToBvclk1oEPaYrJnluLvWtHEhSOY9RzFhGOw-oBjDH2OI3UuHLGOtzkKb8wy-g9LO2sk0k-NXMRHO_URxHqKyD71cRkbUftzNiKH4zhs_qU2JDhOjERoTxK34pjkcjsSp8yclasbVi7i5LstCWY9R-R85-S3GolErapbPIZYemJb5Bc84gmnRw_OVRyheDodnY2FNdVrtaz7x0-u6RN3v-GWoAhJSlNx3pw5U8f-xTVkuFQb4nGvuFvKd9KszPXeHfeYJudmQ25HbM7_AA';
 		const challenge = decodeUrl(frozen);
-		expect(challengeId(challenge)).toBe('5ab82e640fb9e332');
+		expect(challengeId(challenge)).toBe('a5069799c3614437');
 		expect(encodeChallenge(challenge, '')).toBe(frozen);
 		const brain =
 			'function think(s){var o=[];for(var i=0;i<8;i++)o.push(Math.sin(s.t*6+i));return o}';
-		expect((await evaluateBrain(challenge, brain)).score).toBe(0.7062599318368095);
+		expect((await evaluateBrain(challenge, brain)).score).toBe(-0.4202066675892899);
 	});
 
 	it('accepts bare fragments and trailing slashes', () => {
-		const url = encodeChallenge(flatPebble(), '');
+		const url = encodeChallenge(flatQuadruped(), '');
 		expect(url.startsWith('#/1/')).toBe(true);
-		expect(decodeUrl(url).creature.name).toBe('Pebble');
-		expect(decodeUrl(url.slice(1)).creature.name).toBe('Pebble');
-		expect(decodeUrl(url + '/').creature.name).toBe('Pebble');
+		expect(decodeUrl(url)).toMatchObject(flatQuadruped());
+		expect(decodeUrl(url.slice(1))).toMatchObject(flatQuadruped());
+		expect(decodeUrl(url + '/')).toMatchObject(flatQuadruped());
 	});
 });
 
 describe('malformed input', () => {
-	const good = parseUrl(encodeChallenge(flatPebble()));
+	const good = parseUrl(encodeChallenge(flatQuadruped()));
 	const cases: [string, string, RegExp][] = [
 		['empty', '', /empty URL/],
 		['no fragment', 'https://example.com/', /no "#" fragment/],

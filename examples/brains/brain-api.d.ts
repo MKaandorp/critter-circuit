@@ -41,7 +41,6 @@ export interface ActuatorInfo {
 }
 
 export interface CreatureInfo {
-	name: string;
 	bodies: {
 		index: number;
 		name: string;

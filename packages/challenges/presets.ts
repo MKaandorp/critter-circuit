@@ -14,9 +14,9 @@ type HingeInput = Omit<HingeJointDef, 'type'>;
 const r3 = (v: Vec3): Vec3 => [round(v[0]), round(v[1]), round(v[2])];
 const hinge = (j: HingeInput) => ({ type: 'hinge' as const, ...j, at: r3(j.at), axis: r3(j.axis) });
 
-// ----------------------------------------------------------------- Pebble
+// ----------------------------------------------------------------- Quadruped
 
-function pebble(): unknown {
+function quadruped(): unknown {
 	const bodies: BodyInput[] = [
 		{
 			name: 'torso',
@@ -85,7 +85,6 @@ function pebble(): unknown {
 		);
 	}
 	return {
-		name: 'Pebble',
 		bodies,
 		joints,
 		sensors: { c: [2, 4, 6, 8], r: [{ body: 0, from: [0.18, 0, 0], dir: [1, -0.3, 0], range: 2 }] },
@@ -158,7 +157,6 @@ function tripod(): unknown {
 		);
 	});
 	return {
-		name: 'Tripod',
 		bodies,
 		joints,
 		sensors: { c: [2, 4, 6] },
@@ -169,9 +167,9 @@ function tripod(): unknown {
 	};
 }
 
-// ----------------------------------------------------------------- Noodle
+// ----------------------------------------------------------------- Snake
 
-function noodle(): unknown {
+function snake(): unknown {
 	const bodies: BodyInput[] = [
 		{ name: 'head', shape: 'sphere', size: [0.075], mass: 0.3, pos: [0, 0, 0], color: '#b48cff' }
 	];
@@ -206,7 +204,6 @@ function noodle(): unknown {
 		);
 	}
 	return {
-		name: 'Noodle',
 		bodies,
 		joints,
 		sensors: { c: [0, 1, 2, 3, 4, 5] },
@@ -217,9 +214,9 @@ function noodle(): unknown {
 	};
 }
 
-// ----------------------------------------------------------------- Hopper
+// ----------------------------------------------------------------- Biped
 
-function hopper(): unknown {
+function biped(): unknown {
 	const bodies: BodyInput[] = [
 		{
 			name: 'body',
@@ -321,7 +318,6 @@ function hopper(): unknown {
 		{ type: 'fixed', name: 'neck', parent: 0, child: head, at: [0.11, 0.09, 0] }
 	);
 	return {
-		name: 'Hopper',
 		bodies,
 		joints,
 		sensors: {
@@ -378,30 +374,27 @@ export interface Preset<T> {
 	def: T;
 }
 
-export const CREATURES: Preset<CreatureDef>[] = [
+/** Ids describe the body plan. Players see the derived species name (packages/identity). */
+export const CREATURES: Omit<Preset<CreatureDef>, 'label'>[] = [
 	{
-		id: 'pebble',
-		label: 'Pebble',
+		id: 'quadruped',
 		blurb: 'Quadruped, 8 actuators',
-		def: normalizeCreature(pebble())
+		def: normalizeCreature(quadruped())
 	},
 	{
 		id: 'tripod',
-		label: 'Tripod',
 		blurb: 'Three radial legs, 6 actuators',
 		def: normalizeCreature(tripod())
 	},
 	{
-		id: 'noodle',
-		label: 'Noodle',
+		id: 'snake',
 		blurb: 'Legless snake, 5 actuators',
-		def: normalizeCreature(noodle())
+		def: normalizeCreature(snake())
 	},
 	{
-		id: 'hopper',
-		label: 'Hopper',
+		id: 'biped',
 		blurb: 'Two-legged jumper that feels its landings, 7 actuators',
-		def: normalizeCreature(hopper())
+		def: normalizeCreature(biped())
 	}
 ];
 

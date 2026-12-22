@@ -86,8 +86,8 @@ ground (−1.5 m in 10 s). A 20×4-iteration reference run confirmed it was
 non-convergence (drift exactly 0). The fix was in the creature design and
 solver budget, not a hack: heavier limbs (better mass ratios), softer servos
 (12.5–15 N·m/rad, which still hold the pose) and 2 PGS iterations. Measured
-stationary drift is now ≤ 3 mm (Pebble), < 1 mm (Tripod) and 15 mm sideways
-(Noodle) over 10 s; a test enforces < 2 cm forward. More solver iterations
+stationary drift is now ≤ 3 mm (quadruped), < 1 mm (tripod) and 15 mm sideways
+(snake) over 10 s; a test enforces < 2 cm forward. More solver iterations
 would reduce residual error further at a proportional cost; `sim` makes this
 configurable per world.
 
