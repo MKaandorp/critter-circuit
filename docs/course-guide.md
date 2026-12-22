@@ -24,7 +24,6 @@ attach it to the conversation.
 
 ```json
 {
-	"name": "Temple Steps",
 	"sim": { "duration": 15 },
 	"ground": { "color": "#d9c58b", "gaps": [[6, 6.2]] },
 	"obstacles": [
@@ -59,6 +58,8 @@ Things to know:
   build on top of something.
 - **Tunnels and beams** are boxes above the lane. Leave enough headroom.
 - **Slippery or sticky** surfaces use `friction` (0.05 is ice, 1 is normal).
+- **Names:** courses cannot be named. The name follows from what is on the course.
+  Tell the user if they asked for a name.
 - **Size:** the course must be at most 512 bytes compressed. `steps` and `scatter`
   make many blocks from few bytes; repeated values compress well.
 
@@ -91,6 +92,6 @@ https://mkaandorp.github.io/critter-circuit/llms.txt.
 
 ## 4. Return the course
 
-Give the user the complete, unshortened URL that `course` printed, with a short
-description of the course from start to finish. Say which wishes you could not
+Give the user the complete, unshortened URL that `course` printed, with its name
+and a short description of the course from start to finish. Say which wishes you could not
 meet exactly, and why.

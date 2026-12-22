@@ -2,7 +2,7 @@ import balance from '../../examples/brains/feedback.js?raw';
 import still from '../../examples/brains/stationary.js?raw';
 import wave from '../../examples/brains/periodic.js?raw';
 import { CREATURES, WORLDS } from '../../packages/challenges/index.ts';
-import { speciesName } from '../../packages/identity/index.ts';
+import { courseName, speciesName } from '../../packages/identity/index.ts';
 import { DEFAULT_BRAIN, RUNNING_BRAIN } from './default-brain.ts';
 import type { PartKind, Parts } from './parts.ts';
 
@@ -10,7 +10,7 @@ export type Example<K extends PartKind> = { label: string; about: string; part: 
 
 /** Starting points, not a fixed list: every part can be changed or replaced. */
 export const EXAMPLES: { [K in PartKind]: Example<K>[] } = {
-	course: WORLDS.map((w) => ({ label: w.label, about: w.blurb, part: w.def })),
+	course: WORLDS.map((w) => ({ label: courseName(w.def), about: w.blurb, part: w.def })),
 	critter: CREATURES.map((c) => ({ label: speciesName(c.def), about: c.blurb, part: c.def })),
 	brain: [
 		{ label: 'Gentle sway', about: 'Moves any critter a little', part: DEFAULT_BRAIN },

@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { CREATURES, creaturePreset, normalizeCreature } from '../challenges/index.ts';
-import { critterIdentity, speciesName } from './index.ts';
+import {
+	CREATURES,
+	WORLDS,
+	creaturePreset,
+	normalizeCreature,
+	normalizeWorld
+} from '../challenges/index.ts';
+import { courseName, critterIdentity, speciesName } from './index.ts';
 
 const quadruped = creaturePreset('quadruped');
 const brain = (k: number) => `function think(s) { return [Math.sin(s.t * ${k})]; }`;
@@ -61,5 +67,38 @@ describe('critterIdentity', () => {
 				const hue = hueOf(color);
 				expect(hue < 88 || hue > 162).toBe(true);
 			}
+	});
+});
+
+describe('courseName', () => {
+	it('never renames a built-in course', () => {
+		// Frozen, like the critters.
+		expect(WORLDS.map((w) => `${w.id}: ${courseName(w.def)}`)).toEqual([
+			'flat: Cheery Meadow',
+			'uphill: Bright Slope',
+			'course: Restless Stairway'
+		]);
+	});
+
+	it('derives the name from the code, and rejects names given by an author', () => {
+		expect(() => normalizeWorld({ name: 'Super Track' })).toThrow(/unknown property/);
+		expect(courseName(normalizeWorld({ gravity: 9.81 }))).toBe(courseName(normalizeWorld({})));
+		expect(courseName(normalizeWorld({ gravity: 5 }))).not.toBe(courseName(normalizeWorld({})));
+	});
+
+	it('hints at what is on the course', () => {
+		const steps = { type: 'steps', x: 1, count: 3, depth: 0.4, height: 0.04 };
+		const name = (world: object) => courseName(normalizeWorld(world));
+		expect(name({ obstacles: [steps] })).toMatch(
+			/ (Ladder|Landing|Stairs|Stairway|Steps|Temple|Terrace|Tower)$/
+		);
+		expect(name({ obstacles: [steps], ground: { gaps: [[2, 3]] } })).toMatch(
+			/ (Canyon|Chasm|Gap|Gorge|Gulch|Hop|Leap|Ravine)$/
+		);
+	});
+
+	it('tells similar courses apart', () => {
+		const names = Array.from({ length: 100 }, (_, k) => courseName(normalizeWorld({ seed: k })));
+		expect(new Set(names).size).toBeGreaterThan(80);
 	});
 });

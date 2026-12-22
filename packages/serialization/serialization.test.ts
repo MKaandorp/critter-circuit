@@ -70,10 +70,10 @@ describe('challenge serialization', () => {
 
 	it('omits default values and orders keys canonically', () => {
 		expect(compactWorld(normalizeWorld({}))).toEqual({});
-		const a = normalizeWorld({ seed: 5, name: 'X', gravity: 9.81 });
-		const b = normalizeWorld({ gravity: 9.81, name: 'X', seed: 5 });
+		const a = normalizeWorld({ seed: 5, sky: '#ABCDEF', gravity: 9.81 });
+		const b = normalizeWorld({ gravity: 9.81, sky: '#abcdef', seed: 5 });
 		expect(canonicalWorld(a)).toBe(canonicalWorld(b));
-		expect(canonicalWorld(a)).toBe('{"name":"X","seed":5}');
+		expect(canonicalWorld(a)).toBe('{"seed":5,"sky":"#abcdef"}');
 		expect(encodeWorld(a)).toBe(encodeWorld(b));
 	});
 });
@@ -106,7 +106,7 @@ describe('brain serialization', () => {
 			creature: creaturePreset('quadruped')
 		});
 		const swapped = replaceSegment(base, 'world', parseUrl(other).world);
-		expect(decodeUrl(swapped).world.name).toBe('Uphill Sprint');
+		expect(decodeUrl(swapped).world).toEqual(worldPreset('uphill'));
 		expect(parseUrl(swapped).creature).toBe(parseUrl(base).creature);
 	});
 });
@@ -138,9 +138,9 @@ describe('URL compatibility', () => {
 	// format is released, bump the version instead of updating this test.
 	it('keeps decoding and scoring a frozen version-1 URL', async () => {
 		const frozen =
-			'#/1/lZBBbsMgEEWvUk23BAFxnZptD9ADRF4QPLajOgYBlpJavnuGKHKyipQFEhr-e_rDDKM5IWj4PcRk7IAfP24KEYFBRGxA7xh0wU0jXWewbnCBwp-mQmEFLAzcnYug9zOki8-yaE1KGEhyFqAlV3SRoCtGhmlMoLflwh7phD7mLEXFGikYNOhTD1pwKtHjsetpLLigl7VIuzOVLajIavODSa0Lp7tQ8W8GA45dNm2fPbJ86Tm4Mym8y4vJiglaYiO5-KrpZ47_lNgXiqYFHVm_5t7FNoqAGykeGOVvnOKqXvL475KLN6W1bQvLFQ/xVbrbpswFH4X76-LwFwS8SpVNJlgireAmSFSsijvvu-4hAYa1lRphSJZtsM538U-tk8sM7lWLUufT6yWlWIp64xtDeOsLWVD48wcaKT_YvDse2HCfS8QaMR6w1klW0T7XsJZYyiPz_HDH1uzMxbhP4piLeMtO_MBodj97Er9Ul6BbGXT7nfqGsgPCegKIhwgvCDkT2gD1ybxGC4Lk2wC15a6_gBNxBM4TEzwRBjfBMzFSo4A7Zfpu0ee_UJ5d6jLHlw9EvaZ5QPeY_oGwHvXL3tw_a4V3iPw0QUcCZzVh7lfRtfda7F3R4cE3BfCeSuVUjcYN9KqugMMEpV6l7M04ExiYtgtfvTmpTzoS-k7hhCTPkXgV8kDS6mDQ-XPHggRJDVKId8avU4XRa1IToBvclk1oEPaYrJnluLvWtHEhSOY9RzFhGOw-oBjDH2OI3UuHLGOtzkKb8wy-g9LO2sk0k-NXMRHO_URxHqKyD71cRkbUftzNiKH4zhs_qU2JDhOjERoTxK34pjkcjsSp8yclasbVi7i5LstCWY9R-R85-S3GolErapbPIZYemJb5Bc84gmnRw_OVRyheDodnY2FNdVrtaz7x0-u6RN3v-GWoAhJSlNx3pw5U8f-xTVkuFQb4nGvuFvKd9KszPXeHfeYJudmQ25HbM7_AA';
+			'#/1/lY_BboMwEET_ZXp1LNuhpPhXIg7ELBCVYgs7UlLEv3cdVSSnSDmstJqdeZpdEIla2INAP_vLxOsC50c_w-KjqUg5hVXAn2Jq3EgR9rgg3QLxPbomJZohcFWwWhpeNGwlmHCZEuy-XMXDnSjE7GWr2iyFQEshDbBKcomBzv3AspKKL1uR7tBUruAiGy2MTer8_PMPNPJLYKSpz6T9M0eXLzknf2VE8PkxXQnFT-y0VJ-1QDz_suNYGFYLHl2_zr0b2xkO3JPqEWP_PWekqdcsf99y8bZ0ruuw_gE/xVbrbpswFH4X76-LwFwS8SpVNJlgireAmSFSsijvvu-4hAYa1lRphSJZtsM538U-tk8sM7lWLUufT6yWlWIp64xtDeOsLWVD48wcaKT_YvDse2HCfS8QaMR6w1klW0T7XsJZYyiPz_HDH1uzMxbhP4piLeMtO_MBodj97Er9Ul6BbGXT7nfqGsgPCegKIhwgvCDkT2gD1ybxGC4Lk2wC15a6_gBNxBM4TEzwRBjfBMzFSo4A7Zfpu0ee_UJ5d6jLHlw9EvaZ5QPeY_oGwHvXL3tw_a4V3iPw0QUcCZzVh7lfRtfda7F3R4cE3BfCeSuVUjcYN9KqugMMEpV6l7M04ExiYtgtfvTmpTzoS-k7hhCTPkXgV8kDS6mDQ-XPHggRJDVKId8avU4XRa1IToBvclk1oEPaYrJnluLvWtHEhSOY9RzFhGOw-oBjDH2OI3UuHLGOtzkKb8wy-g9LO2sk0k-NXMRHO_URxHqKyD71cRkbUftzNiKH4zhs_qU2JDhOjERoTxK34pjkcjsSp8yclasbVi7i5LstCWY9R-R85-S3GolErapbPIZYemJb5Bc84gmnRw_OVRyheDodnY2FNdVrtaz7x0-u6RN3v-GWoAhJSlNx3pw5U8f-xTVkuFQb4nGvuFvKd9KszPXeHfeYJudmQ25HbM7_AA';
 		const challenge = decodeUrl(frozen);
-		expect(challengeId(challenge)).toBe('a5069799c3614437');
+		expect(challengeId(challenge)).toBe('879c9780a22faeaa');
 		expect(encodeChallenge(challenge, '')).toBe(frozen);
 		const brain =
 			'function think(s){var o=[];for(var i=0;i<8;i++)o.push(Math.sin(s.t*6+i));return o}';

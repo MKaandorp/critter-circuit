@@ -335,12 +335,11 @@ function biped(): unknown {
 // ------------------------------------------------------------------ worlds
 
 function flatSprint(): unknown {
-	return { name: 'Flat Sprint' };
+	return {};
 }
 
 function uphillSprint(): unknown {
 	return {
-		name: 'Uphill Sprint',
 		obstacles: [
 			{ type: 'ramp', x: 1.5, length: 30, rise: 4.2, width: 8, top: 10, color: '#f4c27a' }
 		],
@@ -352,7 +351,6 @@ function obstacleCourse(): unknown {
 	// Walls on both sides and behind, so the obstacles can't be walked around.
 	const wall = (pos: Vec3, size: Vec3) => ({ type: 'box', pos, size, color: '#c9b8f0' });
 	return {
-		name: 'Obstacle Course',
 		seed: 7,
 		obstacles: [
 			{ type: 'scatter', x0: 1.2, x1: 9, width: 4, count: 36 },
@@ -369,13 +367,12 @@ function obstacleCourse(): unknown {
 
 export interface Preset<T> {
 	id: string;
-	label: string;
 	blurb: string;
 	def: T;
 }
 
-/** Ids describe the body plan. Players see the derived species name (packages/identity). */
-export const CREATURES: Omit<Preset<CreatureDef>, 'label'>[] = [
+/** Ids describe the body plan or course. Players see derived names (packages/identity). */
+export const CREATURES: Preset<CreatureDef>[] = [
 	{
 		id: 'quadruped',
 		blurb: 'Four legs, 8 joints',
@@ -401,19 +398,16 @@ export const CREATURES: Omit<Preset<CreatureDef>, 'label'>[] = [
 export const WORLDS: Preset<WorldDef>[] = [
 	{
 		id: 'flat',
-		label: 'Flat Sprint',
 		blurb: 'Go as far as possible on flat ground',
 		def: normalizeWorld(flatSprint())
 	},
 	{
 		id: 'uphill',
-		label: 'Uphill Sprint',
 		blurb: 'An 8 degree slope',
 		def: normalizeWorld(uphillSprint())
 	},
 	{
 		id: 'course',
-		label: 'Obstacle Course',
 		blurb: 'Pebbles, steps and a ledge',
 		def: normalizeWorld(obstacleCourse())
 	}

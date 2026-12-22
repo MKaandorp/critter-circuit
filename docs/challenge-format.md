@@ -49,8 +49,9 @@ not depend on how a segment was compressed or on the site in the URL.
 
 The website and CLI also derive a **name and colour** (`packages/identity`), as
 in "a Mosswump named Pipkin". The species follows from the canonical creature
-code, the individual's name and colour from the brain source. Definitions have
-no name field: names can't be chosen. The colours in the creature definition set the
+code, the individual's name and colour from the brain source. Courses get a name
+from their canonical code too, such as "Crooked Ridge". Definitions have no name
+field: names can't be chosen. The colours in the creature definition set the
 light and dark parts, the brain sets the hue.
 
 Scores are never stored in URLs; they are always recomputed.
@@ -68,7 +69,6 @@ All fields are optional; defaults are shown.
 
 ```jsonc
 {
-	"name": "Untitled world",
 	"gravity": 9.81, // m/s², along -Y
 	"seed": 1, // seeds procedural obstacles and Math.random in brains
 	"sim": {
@@ -203,14 +203,14 @@ pairs do (self-collision is on).
 
 `creature challenges` prints self-contained URLs for every combination of:
 
-- worlds: **Flat Sprint**, **Uphill Sprint** (an 8° ramp from x = 1.5 m),
-  **Obstacle Course** (scattered pebbles, low steps and a ledge, between walls);
+- worlds: **flat**, **uphill** (an 8° ramp from x = 1.5 m),
+  **course** (scattered pebbles, low steps and a ledge, between walls);
 - creatures: **quadruped** (8 actuators), **tripod** (three radial
   legs, 6 actuators), **snake** (legless, 6 segments, 5 actuators with
   alternating yaw/pitch axes), **biped** (two jumping legs and a tail, 7 actuators,
   senses acceleration and the load on its feet).
 
-The CLI selects creatures by these body plans (`--creature biped`). Creatures
-have no name in their definition: what players see is the derived species.
+The CLI selects them by these ids (`--world uphill --creature biped`). What
+players see are the derived names.
 
 Measured compressed sizes: worlds 24–183 B, creatures 420–511 B.

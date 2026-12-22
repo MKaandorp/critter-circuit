@@ -61,7 +61,6 @@ export function readable<K extends PartKind>(kind: K, part: Parts[K]): string {
 	const { friction, gaps, color } = course.ground;
 	return (
 		formatJson({
-			name: course.name,
 			gravity: course.gravity,
 			sky: course.sky,
 			...compact,
@@ -104,7 +103,8 @@ export function readPart<K extends PartKind>(kind: K, input: string): Parts[K] {
 		if (!code) throw new Error(`That link has no ${kind}.`);
 		return decodeAs(kind, code);
 	}
-	if (looksLikeCode(text)) {
+	// Courses and critters are never a single word as text, so any word is code.
+	if (looksLikeCode(text) || (kind !== 'brain' && /^[\w-]+$/.test(text))) {
 		try {
 			return decodeAs(kind, text);
 		} catch (e) {

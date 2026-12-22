@@ -5,12 +5,14 @@ import {
 	normalizeWorld,
 	worldPreset
 } from '../packages/challenges/index.ts';
-import { critterIdentity } from '../packages/identity/index.ts';
+import { courseName, critterIdentity } from '../packages/identity/index.ts';
 import { decodeUrl, encodeChallenge, encodeSolution } from '../packages/serialization/index.ts';
 import { evaluateBrain } from '../packages/simulation/index.ts';
 
 const SINE =
 	'function think(s) { var o = []; for (var i = 0; i < 8; i++) o.push(Math.sin(s.t * 6 + i)); return o; }\n';
+
+const FLAT = courseName(worldPreset('flat'));
 
 async function browserScore(page: Page): Promise<number> {
 	const el = page.getByTestId('score');
@@ -54,10 +56,11 @@ test('loads the default challenge and shows a 3D viewport', async ({ page }) => 
 	await page.goto('/');
 	await browserScore(page);
 	await expect(page.locator('canvas')).toBeVisible();
+	await expect(page).toHaveTitle(`Critter Circuit - Tumbert the Puddleloper on ${FLAT}`);
 	expect(page.url()).toMatch(/#\/1\/[\w-]+\/[\w-]+\/[\w-]+$/);
 	// The first critter a visitor sees gets somewhere.
 	expect(await browserScore(page)).toBeGreaterThan(5);
-	await expect(page.getByTestId('tab-course')).toContainText('Flat Sprint');
+	await expect(page.getByTestId('tab-course')).toContainText(FLAT);
 });
 
 test('editing and running a brain updates the score and the shareable URL', async ({ page }) => {
@@ -76,9 +79,9 @@ test('editing and running a brain updates the score and the shareable URL', asyn
 	// The URL updates while the simulation is still running and the previous score
 	// is still shown. "Run again" means the result belongs to the current brain.
 	await expect(page.getByTestId('run')).toHaveText('Run again', { timeout: 60_000 });
-	const { name, title } = critterIdentity(creaturePreset('quadruped'), SINE);
+	const { name, species } = critterIdentity(creaturePreset('quadruped'), SINE);
 	await expect(page.getByTestId('tab-brain')).toContainText(name);
-	await expect(page).toHaveTitle(new RegExp(`^${title}`));
+	await expect(page).toHaveTitle(`Critter Circuit - ${name} the ${species} on ${FLAT}`);
 	const score = await browserScore(page);
 	expect(score).toBe(await nodeScore(page.url()));
 
@@ -163,14 +166,13 @@ for (const [kind, guideFile, present, absent] of [
 
 test('opens a course made by an assistant', async ({ page }) => {
 	const world = normalizeWorld({
-		name: 'Temple Run',
 		sim: { duration: 5 },
 		obstacles: [{ type: 'steps', x: 1, count: 3, depth: 0.4, height: 0.04 }]
 	});
 	const url = encodeChallenge({ world, creature: creaturePreset('biped') }, '');
 	await page.goto('/' + hashOf(url));
 	await browserScore(page);
-	await expect(page.getByTestId('tab-course')).toContainText('Temple Run');
+	await expect(page.getByTestId('tab-course')).toContainText(courseName(world));
 	await expect(page.getByTestId('prompt')).toContainText('in 5 seconds');
 });
 
@@ -250,7 +252,7 @@ test('edits a course as text and explains mistakes', async ({ page }) => {
 	await page.getByTestId('tab-course').click();
 	await page.getByTestId('code').click();
 	const editor = page.getByTestId('course-editor');
-	await editor.fill('{ "name": "Mine", "gravity": 99 }');
+	await editor.fill('{ "gravity": 99 }');
 	// Mistakes are also found from another tab, and nothing is lost.
 	await page.getByTestId('tab-brain').click();
 	await page.getByRole('button', { name: 'Make with AI' }).click();
@@ -258,9 +260,9 @@ test('edits a course as text and explains mistakes', async ({ page }) => {
 	await expect(page.getByTestId('part-error')).toContainText('gravity');
 	await expect(editor).toHaveValue(/99/);
 
-	await editor.fill('{ "name": "Mine", "gravity": 5, "sim": { "duration": 4 } }');
+	await editor.fill('{ "gravity": 5, "sim": { "duration": 4 } }');
 	await page.getByTestId('run').click();
-	await expect(page.getByTestId('tab-course')).toContainText('Mine');
+	await expect(page.getByTestId('tab-course')).toContainText('4 s, no obstacles');
 	await expect(page.getByTestId('run')).toHaveText('Run again', { timeout: 60_000 });
 	expect(decodeUrl(page.url()).world.gravity).toBe(5);
 	expect(await browserScore(page)).toBe(await nodeScore(page.url()));
@@ -390,7 +392,7 @@ test('going to another link wins from a pending update of the address', async ({
 		const until = performance.now() + 600;
 		while (performance.now() < until);
 	}, next);
-	await expect(page.getByTestId('tab-course')).not.toContainText('Flat Sprint');
+	await expect(page.getByTestId('tab-course')).not.toContainText(FLAT);
 	await page.waitForTimeout(600);
 	expect(hashOf(page.url())).toBe(next);
 });

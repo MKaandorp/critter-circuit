@@ -31,7 +31,7 @@ ${wishes.trim() || '(none given: ask me what kind of course I want before you st
 3. Write the course as course.json and check it:
    node creature.mjs course course.json --creature "<challenge URL>" --image course.png
 4. Read the measurements, look at course.png, and compare both with each of my wishes. Fix what doesn't match and check again.
-5. Give me the complete course URL, a short description, and any wish you couldn't meet exactly.
+5. Give me the complete course URL, its name, a short description, and any wish you couldn't meet exactly.
 
 Challenge URL with the creature to use (keep it complete). Its course is the one I have open now; only adapt it if my wishes ask for that:
 ${challengeUrl}

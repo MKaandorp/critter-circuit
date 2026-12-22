@@ -48,7 +48,7 @@ describe('parts', () => {
 
 	it('shows the settings of a course, even the default ones', () => {
 		const text = readable('course', worldPreset('flat'));
-		for (const key of ['name', 'gravity', 'duration', 'friction', 'obstacles'])
+		for (const key of ['gravity', 'sky', 'duration', 'friction', 'obstacles'])
 			expect(text).toContain(`"${key}"`);
 	});
 });

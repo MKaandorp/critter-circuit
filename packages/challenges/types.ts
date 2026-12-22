@@ -97,7 +97,6 @@ export interface ObjectiveDef {
 }
 
 export interface WorldDef {
-	name: string;
 	/** Gravity magnitude in m/s^2, pointing along -Y. */
 	gravity: number;
 	seed: number;

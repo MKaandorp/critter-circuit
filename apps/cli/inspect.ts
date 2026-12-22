@@ -7,7 +7,7 @@ import {
 import { DEG, round } from '../../packages/shared/math.ts';
 import { buildStaticBoxes, type Challenge } from '../../packages/challenges/index.ts';
 import { challengeId, type UrlSizeReport } from '../../packages/serialization/index.ts';
-import { speciesName } from '../../packages/identity/index.ts';
+import { courseName, speciesName } from '../../packages/identity/index.ts';
 import { creatureInfo } from '../../packages/simulation/info.ts';
 
 export function inspectChallenge(challenge: Challenge, sizes: UrlSizeReport) {
@@ -52,7 +52,7 @@ export function inspectChallenge(challenge: Challenge, sizes: UrlSizeReport) {
 				`${w.sim.duration} simulated seconds. Moving backwards gives a negative score. Lateral motion and path length do not count.`
 		},
 		world: {
-			name: w.name,
+			name: courseName(w),
 			gravity: w.gravity,
 			seed: w.seed,
 			groundFriction: w.ground.friction,
@@ -162,7 +162,7 @@ export function formatInspect(r: ReturnType<typeof inspectChallenge>): string {
 	L.push(`OBJECTIVE  ${r.objective.description}`);
 	L.push('');
 	L.push(
-		`WORLD  ${r.world.name}: gravity ${r.world.gravity} m/s^2, ground friction ${r.world.groundFriction}, ${r.world.obstacles.length} obstacle definitions (${r.world.staticBoxes} static boxes), seed ${r.world.seed}`
+		`COURSE  ${r.world.name}: gravity ${r.world.gravity} m/s^2, ground friction ${r.world.groundFriction}, ${r.world.obstacles.length} obstacle definitions (${r.world.staticBoxes} static boxes), seed ${r.world.seed}`
 	);
 	for (const o of r.world.obstacles) L.push(`  - ${JSON.stringify(o)}`);
 	if (r.world.gaps.length) L.push(`  gaps along X: ${JSON.stringify(r.world.gaps)}`);

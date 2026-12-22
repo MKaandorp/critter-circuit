@@ -24,7 +24,7 @@
 				'An icy downhill slide that ends in rough rocks',
 				'An easy course for beginners that gets harder every two metres'
 			],
-			hint: 'It is made for the critter you have open now.'
+			hint: 'It is made for the critter you have open now. Its name follows from what is on it, so you cannot choose that.'
 		},
 		critter: {
 			intro: 'Describe the critter you want.',

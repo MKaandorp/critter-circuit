@@ -4,7 +4,7 @@ import {
 	type Challenge,
 	type CourseReport
 } from '../../packages/challenges/index.ts';
-import { speciesName } from '../../packages/identity/index.ts';
+import { courseName, speciesName } from '../../packages/identity/index.ts';
 import { round } from '../../packages/shared/math.ts';
 import { spawnPoses } from '../../packages/simulation/index.ts';
 
@@ -17,7 +17,7 @@ export function describeCourse(challenge: Challenge) {
 	const heights = spawnPoses(challenge).poses.map((p) => p.pos[1] - world.start[1]);
 	const creatureHeight = round(Math.max(...heights), 2);
 	return {
-		name: world.name,
+		name: courseName(world),
 		creature: { species: speciesName(creature), height: creatureHeight },
 		durationSeconds: world.sim.duration,
 		gravity: world.gravity,

@@ -1,12 +1,18 @@
 /**
- * Gives every critter a recognizable identity, e.g. "a Mosswump named Pipkin".
- * The species is derived from the creature's code; the individual's name and
- * colour from its brain. Everything is derived, so nothing is stored in
+ * Gives every critter and course a recognizable identity, e.g. "a Mosswump
+ * named Pipkin" on "Crooked Ridge". The species is derived from the creature's
+ * code; the individual's name and colour from its brain; the name of a course
+ * from the course's code. Everything is derived, so nothing is stored in
  * URLs and simulation results are unaffected.
  *
- * Changing the word lists or the hashing renames every existing critter.
+ * Changing the word lists or the hashing renames every existing critter or course.
  */
-import { canonicalCreature, type CreatureDef } from '../challenges/index.ts';
+import {
+	canonicalCreature,
+	canonicalWorld,
+	type CreatureDef,
+	type WorldDef
+} from '../challenges/index.ts';
 import { hash64 } from '../shared/math.ts';
 
 export interface CritterIdentity {
@@ -38,6 +44,25 @@ const ENDINGS =
 		' '
 	);
 
+const COURSE_STARTS =
+	'Ancient Biscuit Breezy Bright Broken Cheery Chilly Crooked Crumbly Dizzy Dusty Eager Echo Fabled Foggy Forgotten Giddy Golden Grand Grumpy Hasty Hidden Howling Humble Hushed Jolly Lazy Lonely Lucky Marble Merry Midnight Misty Mossy Muddy Noisy Old Peppery Proud Quiet Restless Rowdy Rusty Secret Silver Sleepy Soggy Stormy Sunny Tangled Tiny Topsy Twilight Twisted Wandering Whispering Wild Windy Wonky Yonder'.split(
+		' '
+	);
+/** What a course is known for; the first one that applies counts. */
+const COURSE_KINDS: [(w: WorldDef) => boolean, string][] = [
+	[(w) => w.ground.gaps.length > 0, 'Canyon Chasm Gap Gorge Gulch Hop Leap Ravine'],
+	[(w) => has(w, 'steps'), 'Ladder Landing Stairs Stairway Steps Temple Terrace Tower'],
+	[(w) => has(w, 'ramp'), 'Climb Crest Heights Hill Peak Ridge Rise Slope'],
+	[(w) => w.ground.friction < 0.5, 'Drift Glide Ice Lake Rink Skid Slide Slip'],
+	[(w) => has(w, 'scatter'), 'Crumble Gravel Jumble Moraine Pebbles Rubble Scramble Shingle'],
+	[(w) => w.obstacles.length > 0, 'Alley Corridor Crossing Lane Maze Passage Run Trail'],
+	[() => true, 'Dash Field Flats Green Meadow Mile Plain Sprint']
+];
+
+function has(world: WorldDef, type: WorldDef['obstacles'][number]['type']): boolean {
+	return world.obstacles.some((o) => o.type === type);
+}
+
 /** Spreads small input differences over all bits (murmur3 finalizer). */
 function mix(h: number): number {
 	h = Math.imul(h ^ (h >>> 16), 0x85ebca6b);
@@ -54,6 +79,14 @@ function combine(hash: number, starts: string[], endings: string[]): string {
 export function speciesName(creature: CreatureDef): string {
 	const code = canonicalCreature(creature);
 	return combine(mix(parseInt(hash64(code).slice(0, 8), 16)), SPECIES_STARTS, SPECIES_ENDINGS);
+}
+
+/** Course name derived from its code; the last word hints at what is on the course. */
+export function courseName(world: WorldDef): string {
+	const hash = mix(parseInt(hash64(canonicalWorld(world)).slice(0, 8), 16));
+	const places = COURSE_KINDS.find(([applies]) => applies(world))![1].split(' ');
+	const pick = hash % (COURSE_STARTS.length * places.length);
+	return `${COURSE_STARTS[Math.floor(pick / places.length)]} ${places[pick % places.length]}`;
 }
 
 export function critterIdentity(creature: CreatureDef, brain: string): CritterIdentity {

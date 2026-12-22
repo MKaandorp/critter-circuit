@@ -114,7 +114,7 @@ describe('creature CLI', () => {
 		const file = join(dir, 'course.json');
 		const image = join(dir, 'course.png');
 		const steps = { type: 'steps', x: 1, count: 3, depth: 0.4, height: 0.04 };
-		writeFileSync(file, JSON.stringify({ name: 'Stairs', obstacles: [steps] }));
+		writeFileSync(file, JSON.stringify({ obstacles: [steps] }));
 		const r = run(['course', file, '--creature', URL, '--image', image, '--json']);
 		expect(r.stderr).toBe('');
 		const j = JSON.parse(r.stdout);
@@ -123,7 +123,6 @@ describe('creature CLI', () => {
 		expect(j.url).toMatch(/^https:\/\/example\.com\/#\/1\//);
 		expect(readFileSync(image).subarray(1, 4).toString()).toBe('PNG');
 		expect(JSON.parse(run(['course', j.url, '--definition']).stdout)).toMatchObject({
-			name: 'Stairs',
 			obstacles: [steps]
 		});
 	});

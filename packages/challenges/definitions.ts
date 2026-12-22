@@ -36,7 +36,6 @@ const restitution = num(0, 1);
 const obstacleColor = '#c9b8f0';
 
 export const worldSpec: Spec = obj([
-	['name', str(40), 'Untitled world'],
 	['gravity', num(0, 30), 9.81],
 	['seed', int(0, 0xffffffff), 1],
 	[

@@ -6,6 +6,7 @@
 	import MakeWithAi from '../lib/components/MakeWithAi.svelte';
 	import Menu from '../lib/components/Menu.svelte';
 	import Viewport from '../lib/components/Viewport.svelte';
+	import { courseName } from '../../packages/identity/index.ts';
 	import { EXAMPLES } from '../lib/examples.ts';
 	import { PART_KINDS, isEncoded, linkCode, readable, type PartKind } from '../lib/parts.ts';
 
@@ -18,7 +19,7 @@
 	let help = $state<HTMLDialogElement>();
 
 	const names = $derived({
-		course: app.world.name,
+		course: courseName(app.world),
 		critter: app.critter.species,
 		brain: app.critter.name
 	});
@@ -83,7 +84,7 @@
 </script>
 
 <svelte:head>
-	<title>{app.critter.title} · Critter Circuit</title>
+	<title>Critter Circuit - {names.brain} the {names.critter} on {names.course}</title>
 </svelte:head>
 
 <div class="app">
