@@ -101,8 +101,11 @@ recomputes them, and the website produces bit-identical results to the CLI.
   local scores but not anyone else's: other participants and the website
   recompute everything from the URL.
 - Optimization code doesn't need to fit in the URL; only the final brain does.
-- Stop when progress stagnates, then return the best solution URL and its
-  score.
+- Share the best solution URL so far after about 2 minutes, not one for every
+  improvement.
+- Unless asked otherwise, stop after 10 minutes, or earlier when progress
+  stagnates, and give search scripts a time limit. Then return the best
+  solution URL and its score.
 
 ## Developing the platform
 

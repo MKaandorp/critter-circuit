@@ -89,7 +89,15 @@ sensor feedback, rolling or hopping.
 node creature.mjs share "<challenge-url>" brain.js
 ```
 
-Stop when progress stagnates. Give the user the complete solution URL that
-`share` prints, unshortened, together with its score, the critter's name (such as
-"a Mosswump named Pipkin", derived from its body and brain) and a sentence on how it moves. The brain must be at most 2,048 bytes compressed; `share` warns
-if it is larger.
+Do this twice: once after about 2 minutes with your best brain so far, so that
+the user has something to watch, and once with your best brain at the end. Don't
+send a URL for every improvement.
+
+Unless the user asks otherwise, stop after 10 minutes, or earlier when progress
+stagnates. A search can keep finding tiny gains forever, so note the time when
+you start, check the clock, and give every search script a time limit.
+
+Give the user the complete solution URL that `share` prints, unshortened,
+together with its score, the critter's name (such as "a Mosswump named Pipkin",
+derived from its body and brain) and a sentence on how it moves. The brain must
+be at most 2,048 bytes compressed; `share` warns if it is larger.
