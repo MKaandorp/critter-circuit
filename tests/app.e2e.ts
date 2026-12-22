@@ -191,15 +191,15 @@ test('races several brains, follows one and removes it', async ({ page }) => {
 		return { brain, url, name: critterIdentity(challenge.creature, brain).name };
 	});
 	const add = async (text: string) => {
-		await page.getByLabel('Race against other brains').fill(text);
+		await page.getByLabel('Race against others').fill(text);
 		await page.getByRole('button', { name: 'Add to race' }).click();
 	};
 
 	// A link that can't take part says why, and nothing is added.
 	await page.getByRole('button', { name: '+ Race' }).click();
 	const elsewhere = { ...challenge, world: worldPreset('uphill') };
-	await add(encodeSolution(elsewhere, SINE, ''));
-	await expect(page.getByRole('alert')).toContainText('different course or critter');
+	await add(encodeChallenge(elsewhere, ''));
+	await expect(page.getByRole('alert')).toContainText('no brain');
 	await expect(page.getByTestId('race')).toBeHidden();
 
 	await add(others.map((o) => o.url).join('\n'));
@@ -395,4 +395,35 @@ test('going to another link wins from a pending update of the address', async ({
 	await expect(page.getByTestId('tab-course')).not.toContainText(FLAT);
 	await page.waitForTimeout(600);
 	expect(hashOf(page.url())).toBe(next);
+});
+
+test('races critters that were made for other courses', async ({ page }) => {
+	const here = { world: worldPreset('uphill'), creature: creaturePreset('quadruped') };
+	const snake = creaturePreset('snake');
+	const brain = SINE.replace('8', '5');
+	const errors: Error[] = [];
+	page.on('pageerror', (e) => errors.push(e));
+	await page.goto('/' + hashOf(encodeSolution(here, SINE, '')));
+	await browserScore(page);
+	await page.getByRole('button', { name: '+ Race' }).click();
+	const link = encodeSolution({ world: worldPreset('course'), creature: snake }, brain, '');
+	await page.getByLabel('Race against others').fill(link);
+	await page.getByRole('button', { name: 'Add to race' }).click();
+	const rows = page.getByTestId('race').getByRole('button', { name: /\d\s*m$/ });
+	await expect(rows).toHaveCount(2, { timeout: 60_000 });
+	await page.getByLabel('Timeline').fill('10');
+	const onThisCourse = encodeSolution({ world: here.world, creature: snake }, brain, '');
+	await expect(rows.nth(1)).toContainText((await nodeScore(onThisCourse)).toFixed(2));
+	await expect(rows.nth(1)).toContainText(critterIdentity(snake, brain).species);
+
+	// Taking over the critter brings its brain, and Back undoes both at once.
+	const before = hashOf(page.url());
+	await rows.nth(1).click();
+	await page.getByRole('button', { name: 'Work on this critter' }).click();
+	await expect.poll(() => hashOf(page.url())).toBe(hashOf(onThisCourse));
+	await page.goBack();
+	await expect.poll(() => hashOf(page.url())).toBe(before);
+	const score = await nodeScore(encodeSolution(here, SINE, ''));
+	await expect.poll(() => browserScore(page)).toBe(score);
+	expect(errors).toEqual([]);
 });

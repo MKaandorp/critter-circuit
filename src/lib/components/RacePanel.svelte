@@ -48,13 +48,16 @@
 			type="button"
 			class="follow"
 			aria-pressed={focused}
-			title="Follow {critter.name} with the camera"
+			title="Follow {critter.name} the {critter.species} with the camera"
 			onclick={() => (app.focus = rival?.id ?? null)}
 		>
 			<span class="place">{place(d)}</span>
 			<i style:background={critter.color}></i>
 			<span class="name">{critter.name}</span>
-			{#if !rival}<span class="yours">yours</span>{/if}
+			{#if !rival}<span class="about">yours</span>
+			{:else if critter.species !== app.critter.species}
+				<span class="about">{critter.species}</span>
+			{/if}
 			{#if rival}
 				<span class={['value', { finished }]} title={rival.error}>
 					{@render value(d, rival.running)}
@@ -79,7 +82,9 @@
 	</li>
 	{#if rival && focused}
 		<li class="more">
-			<button type="button" onclick={() => app.adopt(rival)}>Work on this brain</button>
+			<button type="button" onclick={() => app.adopt(rival)}>
+				Work on this {rival.critter.species === app.critter.species ? 'brain' : 'critter'}
+			</button>
 		</li>
 	{/if}
 {/snippet}
@@ -105,7 +110,10 @@
 					<p>The race is full. Remove a critter to add another.</p>
 				{:else}
 					<form onsubmit={(e: SubmitEvent) => add(e, close)}>
-						<label for="rivals">Race against other brains</label>
+						<label for="rivals">Race against others</label>
+						<small class="hint">
+							Any critter with a brain, from any course. They all run on this one.
+						</small>
 						<textarea
 							id="rivals"
 							rows="3"
@@ -121,12 +129,12 @@
 						{/if}
 						<button type="submit" class="primary" disabled={!links.trim()}>Add to race</button>
 					</form>
-					{#if app.best && app.best.brain !== app.brain && !app.rivals.some((r) => r.brain === app.best?.brain)}
+					{#if app.best && app.best.brain !== app.brain}
 						<button
 							type="button"
 							class="item"
 							onclick={() => {
-								if (app.best) app.addBrains([app.best.brain]);
+								app.addBest();
 								close();
 							}}
 						>
@@ -184,7 +192,7 @@
 		list-style: none;
 		margin: 0;
 		padding: 4px;
-		width: 250px;
+		width: 275px;
 		max-width: 100%;
 		box-sizing: border-box;
 	}
@@ -227,14 +235,22 @@
 		border-radius: 50%;
 	}
 	.name {
+		white-space: nowrap;
+	}
+	.about {
+		font-size: 11px;
+		font-weight: 500;
+		opacity: 0.65;
+	}
+	.about {
+		min-width: 0;
 		overflow: hidden;
 		text-overflow: ellipsis;
 		white-space: nowrap;
 	}
-	.yours {
-		font-size: 11px;
-		font-weight: 500;
-		opacity: 0.65;
+	.hint {
+		opacity: 0.7;
+		margin-top: -5px;
 	}
 	.follow .value {
 		margin-left: auto;
@@ -263,7 +279,7 @@
 		ul {
 			width: 215px;
 		}
-		.yours {
+		.about {
 			display: none;
 		}
 	}

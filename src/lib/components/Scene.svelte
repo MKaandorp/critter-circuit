@@ -55,7 +55,7 @@
 			if (!rival.result?.replay) continue;
 			let view = before.find((v) => v.id === rival.id)?.view;
 			if (!view) {
-				view = new CreatureView(app.creature);
+				view = new CreatureView(rival.creature);
 				view.setColors(rival.critter.colors);
 				view.setName(rival.critter.name, rival.critter.color);
 			}

@@ -17,7 +17,6 @@ import {
 	challengeId,
 	decodeBrain,
 	decodeCreature,
-	decodeUrl,
 	decodeWorld,
 	encodeBrain,
 	encodeCreature,
@@ -32,9 +31,10 @@ import { SimRunner } from './sim/client.ts';
 import { DEFAULT_BRAIN, RUNNING_BRAIN } from './default-brain.ts';
 import { readPart, readable, type PartKind, type Parts } from './parts.ts';
 
-/** Another brain for the same critter, racing on the same course. */
+/** Another critter with its own brain, racing on the same course. */
 export interface Rival {
 	id: number;
+	creature: CreatureDef;
 	brain: string;
 	critter: CritterIdentity;
 	result: EvaluationResult | null;
@@ -170,6 +170,7 @@ export class App {
 
 	private setWorld(def: WorldDef, segment = encodeWorld(def)) {
 		const moved = segment !== this.worldSeg;
+		if (moved) this.clearRun();
 		this.world = def;
 		this.worldSeg = segment;
 		// The others come along to the new course.
@@ -178,13 +179,15 @@ export class App {
 		this.partError = null;
 	}
 
+	/** The last run belongs to another course or critter now. */
+	private clearRun() {
+		this.result = null;
+		this.resultBrain = '';
+		this.time = 0;
+	}
+
 	private setCreature(def: CreatureDef, segment = encodeCreature(def)) {
-		if (segment !== this.creatureSeg) {
-			// Their brains were made for the previous critter.
-			this.rivals = [];
-			this.focus = null;
-			this.raceError = null;
-		}
+		if (segment !== this.creatureSeg) this.clearRun();
 		this.creature = def;
 		this.creatureSeg = segment;
 		this.drafts.critter = readable('critter', def);
@@ -238,9 +241,6 @@ export class App {
 	}
 
 	private afterChallengeChange() {
-		this.result = null;
-		this.resultBrain = '';
-		this.time = 0;
 		this.loadBest();
 		this.writeHash();
 		void this.run();
@@ -319,31 +319,41 @@ export class App {
 		}
 	}
 
-	/** Adds the brains of one or more links; false if a link can't take part, with the reason in `raceError`. */
+	/**
+	 * Adds the critters and brains of one or more links, whatever course they were made for.
+	 * Returns false if a link can't take part, with the reason in `raceError`.
+	 */
 	addRivals(text: string): boolean {
 		this.raceError = null;
 		const links = text.split(/\s+/).filter(Boolean);
-		const brains: string[] = [];
+		const entries: Pick<Rival, 'creature' | 'brain'>[] = [];
 		for (const [i, link] of links.entries()) {
 			const which = links.length > 1 ? `Link ${i + 1}: ` : '';
 			try {
-				const solution = decodeUrl(link);
-				if (!solution.brain) throw new Error('this link has no brain in it.');
-				if (challengeId(solution) !== this.id)
-					throw new Error('this link is for a different course or critter, so it can’t race here.');
-				brains.push(solution.brain);
+				const seg = parseUrl(link);
+				if (!seg.brain) throw new Error('this link has no brain in it.');
+				entries.push({ creature: decodeCreature(seg.creature), brain: decodeBrain(seg.brain) });
 			} catch (e) {
 				const message = which + (e as Error).message;
 				this.raceError = message[0].toUpperCase() + message.slice(1);
 				return false;
 			}
 		}
-		return this.addBrains(brains);
+		return this.enter(entries);
 	}
 
-	addBrains(brains: string[]): boolean {
-		const present = this.rivals.map((r) => r.brain);
-		const added = brains.filter((b, i) => !present.includes(b) && brains.indexOf(b) === i);
+	/** Lets the best saved brain for this critter and course take part. */
+	addBest() {
+		if (this.best) this.enter([{ creature: this.creature, brain: this.best.brain }]);
+	}
+
+	private enter(entries: Pick<Rival, 'creature' | 'brain'>[]): boolean {
+		const key = (e: (typeof entries)[number]) => `${encodeCreature(e.creature)}/${e.brain}`;
+		const present = this.rivals.map(key);
+		const keys = entries.map(key);
+		const added = entries.filter(
+			(_, i) => !present.includes(keys[i]) && keys.indexOf(keys[i]) === i
+		);
 		if (!added.length) {
 			this.raceError = 'Already in the race.';
 			return false;
@@ -352,10 +362,11 @@ export class App {
 			this.raceError = `There is room for ${MAX_RIVALS} others, and ${this.rivals.length} are in the race already.`;
 			return false;
 		}
-		const rivals = added.map((brain) => ({
+		const rivals = added.map(({ creature, brain }) => ({
 			id: this.nextRival++,
+			creature,
 			brain,
-			critter: critterIdentity(this.creature, brain),
+			critter: critterIdentity(creature, brain),
 			result: null,
 			running: true,
 			error: null
@@ -374,10 +385,19 @@ export class App {
 		if (this.focus === id) this.focus = null;
 	}
 
-	/** Continue with a rival's brain; it leaves the list, because it is now the player's own. */
+	/** Continue with a rival; it leaves the list, because it is now the player's own. */
 	adopt(rival: Rival) {
 		this.removeRival(rival.id);
-		this.load('brain', rival.brain);
+		if (encodeCreature(rival.creature) === this.creatureSeg) {
+			this.load('brain', rival.brain);
+			return;
+		}
+		// One step for the browser's Back button.
+		this.writeHash();
+		history.pushState(null, '', location.href);
+		this.setCreature(rival.creature);
+		this.brain = rival.brain;
+		this.afterChallengeChange();
 	}
 
 	private async simulateRivals(rivals: Rival[]) {
@@ -385,7 +405,7 @@ export class App {
 		this.rivalRunner ??= new SimRunner();
 		const runner = this.rivalRunner;
 		const course = this.worldSeg;
-		const challenge = { world: this.world, creature: this.creature };
+		const world = this.world;
 		const update = (id: number, change: Partial<Rival>) => {
 			// The course may have changed in the meantime.
 			if (course !== this.worldSeg) return;
@@ -393,9 +413,9 @@ export class App {
 		};
 		for (const { id } of rivals) update(id, { result: null, running: true, error: null });
 		await Promise.all(
-			rivals.map(async ({ id, brain }) => {
+			rivals.map(async ({ id, creature, brain }) => {
 				try {
-					const result = await runner.evaluate(challenge, brain);
+					const result = await runner.evaluate({ world, creature }, brain);
 					update(id, { result, running: false, error: result.error?.message ?? null });
 				} catch (e) {
 					update(id, { running: false, error: (e as Error).message });
