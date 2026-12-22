@@ -70,8 +70,3 @@ checks on every pull request and push to `main`. When they all pass on
 
 The site is served from `/<repository>/`, so the workflow builds with
 `BASE_PATH=/<repository>`.
-
-### Deploying to Cloudflare Pages
-
-Build command `pnpm build`, output directory `build`. No environment
-variables, functions or bindings are needed.

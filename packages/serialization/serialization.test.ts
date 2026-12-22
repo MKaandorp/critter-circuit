@@ -132,10 +132,10 @@ describe('URL compatibility', () => {
 	// A frozen version-1 URL. If this test fails, the format changed and the
 	// version number must be bumped instead.
 	it('decodes a frozen version-1 URL to the same challenge', () => {
-		const frozen = encodeChallenge(flatPebble(), 'https://critter-circuit.pages.dev/');
+		const frozen = encodeChallenge(flatPebble(), 'https://mkaandorp.github.io/critter-circuit/');
 		const id = challengeId(decodeUrl(frozen));
 		expect(id).toBe(challengeId(flatPebble()));
-		expect(frozen.startsWith('https://critter-circuit.pages.dev/#/1/')).toBe(true);
+		expect(frozen.startsWith('https://mkaandorp.github.io/critter-circuit/#/1/')).toBe(true);
 	});
 
 	it('accepts bare fragments and trailing slashes', () => {
