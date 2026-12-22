@@ -30,6 +30,16 @@ export function inspectChallenge(challenge: Challenge, sizes: UrlSizeReport) {
 				`distance from ${c.bodies[r.body].name} along local [${r.dir.join(', ')}] (m, max ${r.range})`
 		);
 	}
+	if (c.sensors.acc)
+		sensorOrder.acc = [
+			'acceleration x',
+			'y',
+			'z (m/s^2, mean since the last think, gravity not included, root-local frame)'
+		];
+	if (c.sensors.load.length)
+		sensorOrder.load = c.sensors.load.map(
+			(i) => `force on ${c.bodies[i].name} from the environment (N, mean since the last think)`
+		);
 	return {
 		challengeId: challengeId(challenge),
 		formatVersion: FORMAT_VERSION,

@@ -76,6 +76,7 @@ describe('creature validation', () => {
 
 	it('validates sensors and eyes', () => {
 		reject((c) => ((c.sensors as { c: number[] }).c = [99]), /does not exist|outside/);
+		reject((c) => (c.sensors.load = [20]), /sensors\.load\[0\].*does not exist/);
 	});
 });
 

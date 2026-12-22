@@ -40,7 +40,7 @@ Usage:
   creature benchmark <challenge-url> <brain.js> [--runs N] [--json]
   creature size     <url> [--json]
   creature compare  <solution-url-a> <solution-url-b> [--json]
-  creature challenges [--world flat|uphill|course] [--creature pebble|tripod|noodle] [--base URL]
+  creature challenges [--world flat|uphill|course] [--creature pebble|tripod|noodle|hopper] [--base URL]
 
 Notes:
   - Pass "-" as the brain path to read the brain from stdin.
@@ -204,14 +204,16 @@ function telemetryJson(r: EvaluationResult) {
 	const r4 = (x: number) => round(x, 4);
 	return {
 		columns:
-			't, com [x,y,z], progress, upright (world-Y of root up vector), commands[], angles[], contacts[]',
+			't, com [x,y,z], progress, upright (world-Y of root up vector), commands[], angles[], contacts[], and acc[x,y,z] / loads[] if sensed',
 		t: t.t.map(r4),
 		com: t.com.map((c) => c.map(r4)),
 		progress: t.progress.map(r4),
 		upright: t.upright.map((x) => round(x, 3)),
 		commands: t.commands.map((c) => c.map(r4)),
 		angles: t.angles.map((c) => c.map(r4)),
-		contacts: t.contacts
+		contacts: t.contacts,
+		...(t.acc ? { acc: t.acc.map((c) => c.map(r4)) } : {}),
+		...(t.loads ? { loads: t.loads.map((c) => c.map(r4)) } : {})
 	};
 }
 

@@ -224,9 +224,11 @@ export const creatureSpec: Spec = obj([
 					L.maxRaySensors
 				),
 				[]
-			]
+			],
+			['acc', bool, false],
+			['load', list(int(0, L.maxBodies - 1), L.maxBodies), []]
 		]),
-		{ a: true, v: true, c: [], g: true, w: true, d: true, r: [] }
+		{ a: true, v: true, c: [], g: true, w: true, d: true, r: [], acc: false, load: [] }
 	],
 	[
 		'eyes',
@@ -339,6 +341,10 @@ export function normalizeCreature(input: unknown): CreatureDef {
 	c.sensors.c.forEach((b, i) => {
 		if (b >= n)
 			throw new ValidationError(`creature.sensors.c[${i}]`, `body index ${b} does not exist`);
+	});
+	c.sensors.load.forEach((b, i) => {
+		if (b >= c.bodies.length)
+			throw new ValidationError(`creature.sensors.load[${i}]`, `body index ${b} does not exist`);
 	});
 	c.sensors.r.forEach((r, i) => {
 		if (r.body >= n)

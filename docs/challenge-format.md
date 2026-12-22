@@ -86,6 +86,9 @@ catches anything that falls in.
 
 ### Obstacles
 
+Use a `box` for walls: long boxes along X keep creatures from walking around
+the other obstacles.
+
 | `type`     | Fields (defaults)                                                                         | Builds                                                                   |
 | ---------- | ----------------------------------------------------------------------------------------- | ------------------------------------------------------------------------ |
 | `box`      | `pos`, `size` (full edges), `rot` ([0,0,0]), `friction` (1), `restitution` (0), `color`   | a static box                                                             |
@@ -154,12 +157,14 @@ sideways motion and path length do not count.
 		"d": true,
 		"c": [], // body indices with contact sensors
 		"r": [] // [{ "body": 0, "from": [0.18,0,0], "dir": [1,-0.3,0], "range": 2 }]
+		"acc": false, // acceleration of the root body
+		"load": [] // body indices with load sensors (contact force)
 	},
 	"eyes": [{ "body": 0, "at": [0.18, 0.035, -0.065], "radius": 0.035 }] // visual only
 }
 ```
 
-Body 0 is the root: it can't be a child, and the `g`, `w` and `d` sensors are
+Body 0 is the root: it can't be a child, and the `g`, `w`, `d` and `acc` sensors are
 measured in its frame. Every hinge joint is an actuator; actuator order is
 the order of hinge joints in `joints`.
 
@@ -194,9 +199,10 @@ pairs do (self-collision is on).
 `creature challenges` prints self-contained URLs for every combination of:
 
 - worlds: **Flat Sprint**, **Uphill Sprint** (an 8° ramp from x = 1.5 m),
-  **Obstacle Course** (scattered pebbles, low steps and a ledge);
+  **Obstacle Course** (scattered pebbles, low steps and a ledge, between walls);
 - creatures: **Pebble** (quadruped, 8 actuators), **Tripod** (three radial
   legs, 6 actuators), **Noodle** (legless 6-segment snake, 5 actuators with
-  alternating yaw/pitch axes).
+  alternating yaw/pitch axes), **Hopper** (two legs and a tail, 7 actuators,
+  senses acceleration and the load on its feet).
 
 Measured compressed sizes: worlds 24–183 B, creatures 420–511 B.

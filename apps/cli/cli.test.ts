@@ -106,7 +106,7 @@ describe('creature CLI', () => {
 			{ encoding: 'utf8' }
 		);
 		const list = JSON.parse(out) as { url: string }[];
-		expect(list).toHaveLength(9);
+		expect(list).toHaveLength(12);
 		for (const x of list) expect(x.url).toMatch(/#\/1\/[\w-]+\/[\w-]+$/);
 	});
 });

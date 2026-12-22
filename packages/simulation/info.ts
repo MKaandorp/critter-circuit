@@ -37,7 +37,15 @@ export function creatureInfo(challenge: Challenge) {
 			g: s.g,
 			w: s.w,
 			d: s.d,
-			r: s.r.map((r) => ({ body: c.bodies[r.body].name, from: r.from, dir: r.dir, range: r.range }))
+			r: s.r.map((r) => ({
+				body: c.bodies[r.body].name,
+				from: r.from,
+				dir: r.dir,
+				range: r.range
+			})),
+			// Only when present: brains for older creatures must keep seeing the same object.
+			...(s.acc ? { acc: true } : {}),
+			...(s.load.length ? { load: s.load.map((i) => c.bodies[i].name) } : {})
 		},
 		brainHz: w.sim.brainHz,
 		dt: 1 / w.sim.brainHz,

@@ -37,17 +37,19 @@ Only the sensors enabled in the creature definition are present. Run
 `creature inspect <url>` to see exactly which ones a challenge provides and in
 what order.
 
-| Field | Type      | Unit  | Meaning                                                             |
-| ----- | --------- | ----- | ------------------------------------------------------------------- |
-| `t`   | number    | s     | elapsed simulated time                                              |
-| `dt`  | number    | s     | controller timestep (1 / brainHz)                                   |
-| `a`   | number[]  | rad   | joint angles, **actuator order**                                    |
-| `v`   | number[]  | rad/s | joint angular velocities, actuator order                            |
-| `c`   | number[]  | 0/1   | contact sensors, in the order listed by `creature.sensors.c`        |
-| `g`   | [x, y, z] | unit  | gravity direction in the root body's frame; `[0, -1, 0]` when level |
-| `w`   | [x, y, z] | rad/s | root body angular velocity in its own frame                         |
-| `d`   | [x, y, z] | unit  | direction of the objective in the root body's frame                 |
-| `r`   | number[]  | m     | distance sensors; equal to the sensor's range when nothing is hit   |
+| Field  | Type      | Unit  | Meaning                                                                   |
+| ------ | --------- | ----- | ------------------------------------------------------------------------- |
+| `t`    | number    | s     | elapsed simulated time                                                    |
+| `dt`   | number    | s     | controller timestep (1 / brainHz)                                         |
+| `a`    | number[]  | rad   | joint angles, **actuator order**                                          |
+| `v`    | number[]  | rad/s | joint angular velocities, actuator order                                  |
+| `c`    | number[]  | 0/1   | contact sensors, in the order listed by `creature.sensors.c`              |
+| `g`    | [x, y, z] | unit  | gravity direction in the root body's frame; `[0, -1, 0]` when level       |
+| `w`    | [x, y, z] | rad/s | root body angular velocity in its own frame                               |
+| `d`    | [x, y, z] | unit  | direction of the objective in the root body's frame                       |
+| `r`    | number[]  | m     | distance sensors; equal to the sensor's range when nothing is hit         |
+| `acc`  | [x, y, z] | m/s²  | acceleration of the root body in its own frame, without gravity           |
+| `load` | number[]  | N     | force from the environment on each limb listed by `creature.sensors.load` |
 
 ### Coordinate systems and sign conventions
 
@@ -61,6 +63,14 @@ what order.
   spawn). For Pebble, every hinge axis is +Z, so a positive hip angle swings
   the foot **forward** (+X).
 - Angular velocity `v[i]` uses the same sign as `a[i]`.
+- `acc` and `load` are means over the time since the previous `think`, so a
+  short impact between two calls is not missed. Both are 0 on the first call.
+- `acc` is how fast the root body is speeding up or slowing down, not its
+  speed: about `[0, 0, 0]` at rest or at constant speed, and about 9.81
+  downwards in free fall. As in animals, there is no sensor for speed or
+  position; a brain can estimate them by adding up `acc` over time.
+- `load` is 0 for a limb in the air. Standing still, the loads of all
+  supporting limbs add up to the creature's weight.
 - Contacts report 1 when the body touches the environment (ground or
   obstacles) within 5 mm. Touching another part of the creature does not count.
 

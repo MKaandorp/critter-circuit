@@ -49,6 +49,16 @@ function think(s) &#123; return [/* {hinges.length} numbers in [-1, 1] */]; &#12
 						.join(', ')}
 				</td>
 			</tr>{/if}
+		{#if s.acc}<tr>
+				<td><code>acc</code></td><td>
+					acceleration in body frame (m/s², without gravity): speeding up or slowing down
+				</td>
+			</tr>{/if}
+		{#if s.load.length}<tr>
+				<td><code>load[k]</code></td><td>
+					force on limb (N): {s.load.map((i) => creature.bodies[i].name).join(', ')}
+				</td>
+			</tr>{/if}
 	</tbody>
 </table>
 

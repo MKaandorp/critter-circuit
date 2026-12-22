@@ -52,6 +52,10 @@ export interface Telemetry {
 	commands: number[][];
 	angles: number[][];
 	contacts: number[][];
+	/** Acceleration sensor, if the creature has one. */
+	acc?: number[][];
+	/** Load sensors, if the creature has any. */
+	loads?: number[][];
 }
 
 export interface Metrics {
@@ -258,6 +262,40 @@ export function runSimulation(
 		}
 	};
 
+	// Mean contact force per body since the previous brain tick, in newtons.
+	const loadBodies = sensors.load;
+	let loads: number[] = loadBodies.map(() => 0);
+	const loadSums = new Float64Array(loadBodies.length);
+	const accumulateLoads = () => {
+		for (let k = 0; k < loadBodies.length; k++) {
+			const col = colliders[loadBodies[k]];
+			world.contactPairsWith(col, (other) => {
+				if (creatureHandles.has(other.handle)) return;
+				world.contactPair(col, other, (m) => {
+					for (let i = 0; i < m.numContacts(); i++) loadSums[k] += m.contactImpulse(i);
+				});
+			});
+		}
+	};
+	const readLoads = () => {
+		loads = Array.from(loadSums, (impulse) => impulse / brainDt);
+		loadSums.fill(0);
+	};
+
+	// Mean acceleration of the root body since the previous brain tick (gravity not included).
+	let lastVelocity: Vec3 = [0, 0, 0];
+	let acceleration: Vec3 = [0, 0, 0];
+	const readAcceleration = () => {
+		const now = v(bodies[0].linvel());
+		const change: Vec3 = [
+			(now[0] - lastVelocity[0]) / brainDt,
+			(now[1] - lastVelocity[1]) / brainDt,
+			(now[2] - lastVelocity[2]) / brainDt
+		];
+		lastVelocity = now;
+		acceleration = qrotInv(q(bodies[0].rotation()), change);
+	};
+
 	const rays = sensors.r.map((r) => ({ ...r, dirN: vnorm(r.dir) }));
 	const rayValues = new Float64Array(rays.length);
 	const readRays = () => {
@@ -297,6 +335,8 @@ export function runSimulation(
 			readRays();
 			s += `,"r":${arr(rayValues)}`;
 		}
+		if (sensors.acc) s += `,"acc":${arr(acceleration)}`;
+		if (loadBodies.length) s += `,"load":${arr(loads)}`;
 		return s + '}';
 	};
 
@@ -381,6 +421,8 @@ export function runSimulation(
 			telemetry.angles.push(Array.from(angles));
 			if (!contactBodies.length) telemetry.contacts.push([]);
 			else telemetry.contacts.push(Array.from(contacts));
+			if (sensors.acc) (telemetry.acc ??= []).push(acceleration);
+			if (loadBodies.length) (telemetry.loads ??= []).push(loads);
 		}
 	};
 
@@ -390,6 +432,8 @@ export function runSimulation(
 		if (step % stepsPerTick === 0) {
 			const t = step * physicsDt;
 			const bs = performance.now();
+			if (sensors.acc) readAcceleration();
+			if (loadBodies.length) readLoads();
 			if (!faulted) {
 				sandbox.logTime = t;
 				try {
@@ -427,6 +471,7 @@ export function runSimulation(
 		}
 		const ps = performance.now();
 		world.step();
+		if (loadBodies.length) accumulateLoads();
 		physicsMs += performance.now() - ps;
 		if (replay && (step + 1) % replayEvery === 0) recordFrame();
 	}

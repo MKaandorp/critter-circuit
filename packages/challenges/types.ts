@@ -190,6 +190,10 @@ export interface SensorDef {
 	d: boolean;
 	/** Distance sensors. */
 	r: RaySensorDef[];
+	/** Linear acceleration of the root body in root-local frame. */
+	acc: boolean;
+	/** Bodies with load sensors (indices into bodies). */
+	load: number[];
 }
 
 export interface EyeDef {

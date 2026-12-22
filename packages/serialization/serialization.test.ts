@@ -1,3 +1,4 @@
+import { evaluateBrain } from '../simulation/index.ts';
 import { describe, expect, it } from 'vitest';
 import { deflateSync } from 'fflate';
 import {
@@ -129,13 +130,17 @@ describe('challenge identity', () => {
 });
 
 describe('URL compatibility', () => {
-	// A frozen version-1 URL. If this test fails, the format changed and the
-	// version number must be bumped instead.
-	it('decodes a frozen version-1 URL to the same challenge', () => {
-		const frozen = encodeChallenge(flatPebble(), 'https://mkaandorp.github.io/critter-circuit/');
-		const id = challengeId(decodeUrl(frozen));
-		expect(id).toBe(challengeId(flatPebble()));
-		expect(frozen.startsWith('https://mkaandorp.github.io/critter-circuit/#/1/')).toBe(true);
+	// A real link from before the acc/load sensors and course walls existed. If
+	// this fails, links people already shared are broken: bump the version instead.
+	it('keeps decoding and scoring a frozen version-1 URL', async () => {
+		const frozen =
+			'#/1/bY9BDoIwEEWvYr7bhhQhIN16AA9gXNQygBEoaUsiIdzdISHowt3kz5uXPzN63REUrg8ftGnpcLGj8wQBT1RC5QK1s2PP4wxjW-sYPuqCpJFYBOx256FuM8I0rDJvdAjkWPKWUHF04iGGKgQbxj5AJdkivnSgwa8so3JHUoGShtBAyYhLNPSsG45lJHmzF6lyXZiUi-y2odWhsq7bhKfoLNBSX6-m5NcTZ388d_77Na1JmRlTVVg-/xVbZbqMwFP0Xz6uLwCyJ-Ip5r6KRCaZ4JmDGECmZKv8-57qEBhraVGmFkCwv3HsWr8-slpViKfupsmynGGeZybVqWfo4DHXGtgYjbSkbamfmQC39D41H3wsT7nuBQCHWG84q2SLa9xLOGkN5fI4PA1uzMxbhP4piLeMtO_EBodj96kr9VF6AbGXT7h2hAcgPCegCIhwgvCDkDygDVybxGC4Lk2wC15a6_gBNxBM4dEzwRBhfBczFSo4A7Zfpu0We_UJ5N6jL7pw9EvaZ6QPeffoGwFvnL7tz_i4V3iLw3gkcCZzVh77fRtfdy2bvjg4JuE-E87pVSt2g3Uir6g4wSFTqXc7SgDOJjmG1-NGrl_Kgz1vfMYSY9CECv0oeWEoVHCp_90CIIKlRCvnWqHW6KGpFcgL8k8uqAR3SFpM9sxT_1Io6zhzBrOcoJhyD1QccY-hzHKly5oh5vM5ReGOW0Tss7ayRSD81chEf7dRHEOspIvvUx2VsxN6fsxE5HMdh8S-1IMFxYiRCe5K4Fcckl1uROGXmrFxdsXIRJ98sSTDrOSLnGye_1UgkalXd4jHE0me2RX7BI55wevTgXMURiqfT0dlYWFO97JZ1__jJNf3i7jfcEhQhSWkqTpsTZ-rYv7iGDOfdhnjcK-6W8p00K3O9d8c9usm52ZDrEZvTfw';
+		const challenge = decodeUrl(frozen);
+		expect(challengeId(challenge)).toBe('5ab82e640fb9e332');
+		expect(encodeChallenge(challenge, '')).toBe(frozen);
+		const brain =
+			'function think(s){var o=[];for(var i=0;i<8;i++)o.push(Math.sin(s.t*6+i));return o}';
+		expect((await evaluateBrain(challenge, brain)).score).toBe(0.7062599318368095);
 	});
 
 	it('accepts bare fragments and trailing slashes', () => {

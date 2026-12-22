@@ -21,6 +21,10 @@ export interface BrainState {
 	d?: Vec3;
 	/** Distance sensor readings (m); equal to the range when nothing is hit. */
 	r?: number[];
+	/** Root body acceleration (m/s^2) in its local frame, mean since the last think, without gravity. */
+	acc?: Vec3;
+	/** Force (N) from the environment on each load-sensing body, mean since the last think. */
+	load?: number[];
 }
 
 export interface ActuatorInfo {
@@ -54,6 +58,9 @@ export interface CreatureInfo {
 		w: boolean;
 		d: boolean;
 		r: { body: string; from: Vec3; dir: Vec3; range: number }[];
+		/** Present only if the creature has these sensors. */
+		acc?: boolean;
+		load?: string[];
 	};
 	brainHz: number;
 	dt: number;

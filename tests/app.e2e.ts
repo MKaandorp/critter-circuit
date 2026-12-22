@@ -25,7 +25,12 @@ test.describe('browser and Node.js produce identical results', () => {
 	const cases: [string, string, string][] = [
 		['flat', 'pebble', SINE],
 		['uphill', 'tripod', SINE.replace('8', '6')],
-		['course', 'noodle', SINE.replace('8', '5')]
+		['course', 'noodle', SINE.replace('8', '5')],
+		[
+			'course',
+			'hopper',
+			'function think(s) { var p = Math.sin(s.t * 9) + s.acc[0] * 0.02, q = s.load[0] > 10 ? 0.6 : -0.4; return [p, q, -p, p, q, -p, s.acc[1] * 0.03]; }'
+		]
 	];
 	for (const [w, c, brain] of cases) {
 		test(`${w} / ${c}`, async ({ page }) => {
