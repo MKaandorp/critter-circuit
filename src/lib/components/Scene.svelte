@@ -113,14 +113,13 @@
 			ghostView.followTag(delta);
 		}
 		if (creatureView && camera && controls) {
-			if (app.camera === 'follow') {
-				const k = 1 - Math.exp(-delta * 3);
-				focus.lerp(creatureView.com, k);
-				tmp.copy(focus).sub(prevFocus);
-				camera.position.add(tmp);
-				controls.target.add(tmp);
-				prevFocus.copy(focus);
-			}
+			// Follow the critter from whichever side the player is looking.
+			const k = 1 - Math.exp(-delta * 3);
+			focus.lerp(creatureView.com, k);
+			tmp.copy(focus).sub(prevFocus);
+			camera.position.add(tmp);
+			controls.target.add(tmp);
+			prevFocus.copy(focus);
 			controls.update();
 		}
 		if (sun && creatureView) {

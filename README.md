@@ -44,8 +44,9 @@ points it to:
 
 ## Creating courses and critters
 
-The **Create** tab on the website makes a prompt from your own description of a
-course or a critter. The assistant writes it as JSON, checks it with
+The side panel of the website shows the three parts: course, critter and brain.
+Open the course or critter and choose **Make with AI** to get a prompt from your own
+description. The assistant writes it as JSON, checks it with
 `creature.mjs course` or `creature.mjs critter`, and returns a link. Both commands
 give measurements, warnings and an image; critters are also tried out in the
 simulator. The guides for assistants are

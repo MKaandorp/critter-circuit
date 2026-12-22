@@ -1,8 +1,9 @@
 /** The prompt a player pastes into any AI assistant that can run code. */
-export function agentPrompt(challengeUrl: string, seconds: number): string {
+export function agentPrompt(challengeUrl: string, seconds: number, wishes = ''): string {
+	const wanted = wishes.trim() && `\nMy wishes for how it moves:\n${wishes.trim()}\n`;
 	const site = challengeUrl.slice(0, challengeUrl.indexOf('#'));
 	return `Solve this Critter Circuit challenge: write a JavaScript "brain" that moves a simulated creature as far forward as possible in ${seconds} seconds.
-
+${wanted}
 Challenge URL (keep it complete, the challenge is encoded after the #):
 ${challengeUrl}
 

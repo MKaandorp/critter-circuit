@@ -378,22 +378,22 @@ export interface Preset<T> {
 export const CREATURES: Omit<Preset<CreatureDef>, 'label'>[] = [
 	{
 		id: 'quadruped',
-		blurb: 'Quadruped, 8 actuators',
+		blurb: 'Four legs, 8 joints',
 		def: normalizeCreature(quadruped())
 	},
 	{
 		id: 'tripod',
-		blurb: 'Three radial legs, 6 actuators',
+		blurb: 'Three legs in a circle, 6 joints',
 		def: normalizeCreature(tripod())
 	},
 	{
 		id: 'snake',
-		blurb: 'Legless snake, 5 actuators',
+		blurb: 'A snake, 5 joints',
 		def: normalizeCreature(snake())
 	},
 	{
 		id: 'biped',
-		blurb: 'Two-legged jumper that feels its landings, 7 actuators',
+		blurb: 'Two legs, feels its landings, 7 joints',
 		def: normalizeCreature(biped())
 	}
 ];

@@ -12,6 +12,11 @@
 		const f = Math.min(r.frames - 1, Math.round(app.time / r.dt));
 		return r.progress[f];
 	});
+	const finished = $derived(app.result !== null && app.time >= app.duration);
+	/** The final score, which the distance reaches at the end of the run. */
+	const score = $derived(
+		app.result && app.result.status !== 'brain-error' ? String(app.result.score) : ''
+	);
 	const ghostProgress = $derived.by(() => {
 		const r = app.ghost?.result?.replay;
 		if (!r) return null;
@@ -25,9 +30,13 @@
 		<Scene {app} />
 	</Canvas>
 	<div class="hud">
-		<div class="distance" data-testid="live-distance">
-			<span class="label">distance</span>
-			<span class="value">{progress.toFixed(2)}<small> m</small></span>
+		<div class="distance">
+			<span class="label">{finished ? 'score' : 'distance'}</span>
+			<span class={['value', { finished }]} data-testid="score" data-score={score}>
+				{#if app.result?.status === 'brain-error'}—{:else}{progress.toFixed(2)}<small>
+						m
+					</small>{/if}
+			</span>
 		</div>
 		{#if ghostProgress !== null}
 			<div class="distance ghost">
@@ -36,10 +45,6 @@
 			</div>
 		{/if}
 		<div class="clock">{app.time.toFixed(2)} / {app.duration.toFixed(0)} s</div>
-	</div>
-	<div class="critter" data-testid="critter-name">
-		<i style:background={app.critter.color}></i>
-		{app.critter.title}
 	</div>
 	{#if app.running}
 		<div class="busy">simulating…</div>
@@ -89,6 +94,9 @@
 		font-weight: 700;
 		font-variant-numeric: tabular-nums;
 	}
+	.value.finished {
+		color: #ff6a3d;
+	}
 	.value small {
 		font-size: 14px;
 		font-weight: 600;
@@ -101,25 +109,6 @@
 		font-variant-numeric: tabular-nums;
 		font-size: 13px;
 		font-weight: 600;
-	}
-	.critter {
-		position: absolute;
-		left: 14px;
-		bottom: 14px;
-		display: flex;
-		align-items: center;
-		gap: 8px;
-		background: rgb(255 255 255 / 0.85);
-		backdrop-filter: blur(6px);
-		border-radius: 999px;
-		padding: 6px 14px 6px 8px;
-		font-size: 15px;
-		font-weight: 700;
-	}
-	.critter i {
-		width: 16px;
-		height: 16px;
-		border-radius: 50%;
 	}
 	.busy {
 		position: absolute;

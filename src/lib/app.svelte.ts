@@ -24,15 +24,13 @@ import {
 	encodeWorld,
 	formatUrl,
 	parseUrl,
-	sizeReport,
-	type UrlSizeReport
+	sizeReport
 } from '../../packages/serialization/index.ts';
 import { FORMAT_VERSION, LIMITS } from '../../packages/shared/limits.ts';
 import type { EvaluationResult } from '../../packages/simulation/engine.ts';
 import { SimRunner } from './sim/client.ts';
-import { DEFAULT_BRAIN } from './default-brain.ts';
-
-export type CameraMode = 'follow' | 'orbit';
+import { DEFAULT_BRAIN, RUNNING_BRAIN } from './default-brain.ts';
+import { readPart, readable, type PartKind, type Parts } from './parts.ts';
 
 export interface GhostState {
 	url: string;
@@ -52,6 +50,9 @@ export class App {
 	world = $state.raw<WorldDef>(WORLDS[0].def);
 	creature = $state.raw<CreatureDef>(CREATURES[0].def);
 	brain = $state(DEFAULT_BRAIN);
+	/** Text in the course and critter editors, which only counts once it is applied. */
+	drafts = $state({ course: '', critter: '' });
+	partError = $state<{ kind: PartKind; message: string } | null>(null);
 
 	result = $state.raw<EvaluationResult | null>(null);
 	/** Brain source the current result was computed with. */
@@ -65,7 +66,6 @@ export class App {
 	time = $state(0);
 	playing = $state(false);
 	speed = $state(1);
-	camera = $state<CameraMode>('follow');
 	cameraResetToken = $state(0);
 
 	ghost = $state<GhostState | null>(null);
@@ -106,24 +106,25 @@ export class App {
 			: ''
 	);
 
-	sizes = $derived.by((): UrlSizeReport | null =>
-		this.solutionUrl ? sizeReport(this.solutionUrl) : null
-	);
+	/** Bytes used by each part of the link. */
+	sizes = $derived.by(() => {
+		if (!this.solutionUrl) return null;
+		const [course, critter, brain] = sizeReport(this.solutionUrl).segments;
+		return { course, critter, brain };
+	});
 	brainBytes = $derived(brainSize(this.brain).bytes);
 	brainOverLimit = $derived(this.brainBytes > LIMITS.compressed.brain);
 	id = $derived(challengeId({ world: this.world, creature: this.creature }));
-	worldPresetId = $derived(
-		WORLDS.find((w) => encodeWorld(w.def) === this.worldSeg)?.id ?? 'custom'
-	);
-	creaturePresetId = $derived(
-		CREATURES.find((c) => encodeCreature(c.def) === this.creatureSeg)?.id ?? 'custom'
-	);
 	/** Who is on screen: follows the simulated brain, not the one being edited. */
 	critter = $derived(critterIdentity(this.creature, this.result ? this.resultBrain : this.brain));
 	ghostCritter = $derived(
 		this.ghost?.brain ? critterIdentity(this.creature, this.ghost.brain) : null
 	);
-	dirty = $derived(this.brain !== this.resultBrain);
+	changed = $derived({
+		course: this.drafts.course !== readable('course', this.world),
+		critter: this.drafts.critter !== readable('critter', this.creature)
+	});
+	dirty = $derived(this.brain !== this.resultBrain || this.changed.course || this.changed.critter);
 	duration = $derived(this.world.sim.duration);
 
 	/** Load state from the current location hash (or defaults). */
@@ -133,7 +134,8 @@ export class App {
 		if (!hash || hash === '#' || hash === '#/') {
 			this.setWorld(WORLDS[0].def);
 			this.setCreature(CREATURES[0].def);
-			this.brain = DEFAULT_BRAIN;
+			this.brain = RUNNING_BRAIN;
+			this.loadBest();
 			this.writeHash();
 			return;
 		}
@@ -142,12 +144,11 @@ export class App {
 			const world = decodeWorld(seg.world);
 			const creature = decodeCreature(seg.creature);
 			const brain = seg.brain ? decodeBrain(seg.brain) : undefined;
-			this.worldSeg = seg.world;
-			this.creatureSeg = seg.creature;
-			this.world = world;
-			this.creature = creature;
+			const sameCritter = seg.creature === this.creatureSeg;
+			this.setWorld(world, seg.world);
+			this.setCreature(creature, seg.creature);
 			if (brain !== undefined) this.brain = brain;
-			else if (!this.brain) this.brain = DEFAULT_BRAIN;
+			else if (!sameCritter) this.brain = DEFAULT_BRAIN;
 		} catch (e) {
 			this.loadError =
 				e instanceof UrlError ? e.message : `Could not read this link: ${(e as Error).message}`;
@@ -159,28 +160,64 @@ export class App {
 		this.loadBest();
 	}
 
-	setWorld(def: WorldDef) {
+	private setWorld(def: WorldDef, segment = encodeWorld(def)) {
 		this.world = def;
-		this.worldSeg = encodeWorld(def);
+		this.worldSeg = segment;
+		this.drafts.course = readable('course', def);
+		this.partError = null;
 	}
 
-	setCreature(def: CreatureDef) {
+	private setCreature(def: CreatureDef, segment = encodeCreature(def)) {
 		this.creature = def;
-		this.creatureSeg = encodeCreature(def);
+		this.creatureSeg = segment;
+		this.drafts.critter = readable('critter', def);
+		this.partError = null;
 	}
 
-	selectWorld(id: string) {
-		const p = WORLDS.find((w) => w.id === id);
-		if (!p) return;
-		this.setWorld(p.def);
-		this.afterChallengeChange();
+	/** Replaces one part and keeps the others, as a step that the browser's Back button undoes. */
+	load<K extends PartKind>(kind: K, part: Parts[K]) {
+		this.writeHash();
+		if (kind === 'course') this.setWorld(part as WorldDef);
+		else if (kind === 'critter') this.setCreature(part as CreatureDef);
+		else this.brain = part as string;
+		this.partError = null;
+		history.pushState(null, '', location.href);
+		if (kind !== 'brain') this.afterChallengeChange();
+		else {
+			this.writeHash();
+			void this.run();
+		}
 	}
 
-	selectCreature(id: string) {
-		const p = CREATURES.find((c) => c.id === id);
-		if (!p) return;
-		this.setCreature(p.def);
-		this.afterChallengeChange();
+	/** Reads what someone pasted; false if it is not usable, with the reason in `partError`. */
+	paste(kind: PartKind, text: string): boolean {
+		try {
+			this.load(kind, readPart(kind, text));
+			return true;
+		} catch (e) {
+			this.partError = { kind, message: (e as Error).message };
+			return false;
+		}
+	}
+
+	/** Applies edits to the course and critter; returns the part that has a mistake, if any. */
+	apply(): PartKind | null {
+		this.partError = null;
+		let changed = false;
+		for (const kind of ['course', 'critter'] as const) {
+			if (!this.changed[kind]) continue;
+			try {
+				if (kind === 'course') this.setWorld(readPart(kind, this.drafts.course));
+				else this.setCreature(readPart(kind, this.drafts.critter));
+				changed = true;
+			} catch (e) {
+				this.partError = { kind, message: (e as Error).message };
+				return kind;
+			}
+		}
+		if (changed) this.afterChallengeChange();
+		else void this.run();
+		return null;
 	}
 
 	private afterChallengeChange() {
@@ -191,6 +228,12 @@ export class App {
 		this.loadBest();
 		this.writeHash();
 		void this.run();
+	}
+
+	/** Plays on, or from the start if the run has ended. */
+	togglePlay() {
+		if (!this.playing && this.time >= this.duration) this.time = 0;
+		this.playing = !this.playing;
 	}
 
 	writeHash() {
@@ -225,7 +268,8 @@ export class App {
 			};
 			this.writeHash();
 		} catch (e) {
-			if (token === this.runToken) this.simError = (e as Error).message;
+			if (token === this.runToken)
+				this.simError = (e as Error).message.replace(/^(creature|world)\.\S+: /, '');
 		} finally {
 			if (token === this.runToken) this.running = false;
 		}
@@ -282,7 +326,7 @@ export class App {
 				result: null,
 				running: false,
 				error:
-					'That link is a different challenge, so a ghost race is not possible. Open it to try that challenge instead.'
+					'That link has a different course or critter, so they cannot race. Open it to try it instead.'
 			};
 			return;
 		}

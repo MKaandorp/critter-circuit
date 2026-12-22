@@ -4,8 +4,19 @@
 	let {
 		value = $bindable(''),
 		errorLine = null,
-		onrun
-	}: { value: string; errorLine?: number | null; onrun?: () => void } = $props();
+		label,
+		testid,
+		onrun,
+		onpastetext
+	}: {
+		value: string;
+		errorLine?: number | null;
+		label: string;
+		testid: string;
+		onrun?: () => void;
+		/** Return true if the pasted text was handled. */
+		onpastetext?: (text: string) => boolean;
+	} = $props();
 
 	let pre = $state<HTMLPreElement>();
 	let gutter = $state<HTMLDivElement>();
@@ -51,8 +62,11 @@
 			spellcheck="false"
 			autocomplete="off"
 			autocapitalize="off"
-			aria-label="Brain source code"
-			data-testid="brain-editor"
+			aria-label={label}
+			data-testid={testid}
+			onpaste={(e) => {
+				if (onpastetext?.(e.clipboardData?.getData('text') ?? '')) e.preventDefault();
+			}}
 			onscroll={syncScroll}
 			{onkeydown}></textarea>
 	</div>
