@@ -23,7 +23,7 @@ import {
 } from '../challenges/index.ts';
 import { SegmentError, compressedSizeOf, decodeSegment, encodeSegment } from './codec.ts';
 
-export const DEFAULT_SITE = 'https://critter-circuit.pages.dev/';
+export const DEFAULT_SITE = 'https://mkaandorp.github.io/critter-circuit/';
 
 export class UrlError extends Error {
 	constructor(message: string) {

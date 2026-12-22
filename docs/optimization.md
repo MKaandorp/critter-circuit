@@ -30,7 +30,7 @@ const many = await evaluator.evaluateBatch([a, b, c]); // sequential
 const fast = evaluator.evaluateSync(brainSource); // no promise overhead
 
 evaluator.dispose();
-console.log(encodeSolution(challenge, bestBrain, 'https://critter-circuit.pages.dev/'));
+console.log(encodeSolution(challenge, bestBrain, 'https://mkaandorp.github.io/critter-circuit/'));
 ```
 
 Every call builds a fresh physics world and a fresh QuickJS interpreter, so

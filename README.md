@@ -14,7 +14,7 @@ can open that URL to watch the run, or try to beat it.
 - Brains run in a QuickJS WebAssembly sandbox, identically in the browser and
   the CLI. Browser and Node.js scores are bit-identical (tested).
 - No backend: the whole challenge and solution live in the URL fragment. The
-  site is static and deploys to Cloudflare Pages.
+  site is static and deploys to GitHub Pages.
 - A 10-second simulation evaluates in ~60–80 ms on a laptop core.
 
 ## Quick start
@@ -52,14 +52,24 @@ Return the best shareable solution URL.
 
 ## Scripts
 
-| Command                            | What it does                                                        |
-| ---------------------------------- | ------------------------------------------------------------------- |
-| `pnpm dev`                         | development server                                                  |
-| `pnpm build`                       | static site in `build/` (deploy this directory to Cloudflare Pages) |
-| `pnpm check`                       | type-check everything                                               |
-| `pnpm test:unit --run`             | unit and CLI tests (Vitest)                                         |
-| `pnpm test:e2e`                    | browser tests (Playwright), including browser-vs-Node determinism   |
-| `pnpm creature …` / `./creature …` | the CLI                                                             |
+| Command                            | What it does                                                      |
+| ---------------------------------- | ----------------------------------------------------------------- |
+| `pnpm dev`                         | development server                                                |
+| `pnpm build`                       | static site in `build/`                                           |
+| `pnpm check`                       | type-check everything                                             |
+| `pnpm test:unit --run`             | unit and CLI tests (Vitest)                                       |
+| `pnpm test:e2e`                    | browser tests (Playwright), including browser-vs-Node determinism |
+| `pnpm creature …` / `./creature …` | the CLI                                                           |
+
+### CI and GitHub Pages
+
+`.github/workflows/ci.yml` runs the format, lint, type, unit and browser
+checks on every pull request and push to `main`. When they all pass on
+`main`, it publishes the site to GitHub Pages. This needs a one-time setting:
+**Settings → Pages → Source: GitHub Actions**.
+
+The site is served from `/<repository>/`, so the workflow builds with
+`BASE_PATH=/<repository>`.
 
 ### Deploying to Cloudflare Pages
 
