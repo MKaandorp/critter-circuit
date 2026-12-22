@@ -59,6 +59,9 @@ test('editing and running a brain updates the score and the shareable URL', asyn
 	await expect
 		.poll(() => page.url(), { timeout: 10_000 })
 		.toContain(hashOf(encodeSolution(decodeUrl(url), SINE, '')));
+	// The URL updates while the simulation is still running and the previous score
+	// is still shown. "Run again" means the result belongs to the current brain.
+	await expect(page.getByTestId('run')).toHaveText('Run again', { timeout: 60_000 });
 	const score = await browserScore(page);
 	expect(score).toBe(await nodeScore(page.url()));
 
