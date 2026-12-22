@@ -109,4 +109,43 @@ describe('creature CLI', () => {
 		expect(list).toHaveLength(12);
 		for (const x of list) expect(x.url).toMatch(/#\/1\/[\w-]+\/[\w-]+$/);
 	});
+
+	it('checks a course, draws it and returns its URL', () => {
+		const file = join(dir, 'course.json');
+		const image = join(dir, 'course.png');
+		const steps = { type: 'steps', x: 1, count: 3, depth: 0.4, height: 0.04 };
+		writeFileSync(file, JSON.stringify({ name: 'Stairs', obstacles: [steps] }));
+		const r = run(['course', file, '--creature', URL, '--image', image, '--json']);
+		expect(r.stderr).toBe('');
+		const j = JSON.parse(r.stdout);
+		expect(j.steps).toHaveLength(4);
+		expect(String(j.warnings)).toMatch(/open on the left/);
+		expect(j.url).toMatch(/^https:\/\/example\.com\/#\/1\//);
+		expect(readFileSync(image).subarray(1, 4).toString()).toBe('PNG');
+		expect(JSON.parse(run(['course', j.url, '--definition']).stdout)).toMatchObject({
+			name: 'Stairs',
+			obstacles: [steps]
+		});
+	});
+
+	it('explains what is wrong with a course', () => {
+		const check = (course: unknown) => {
+			const file = join(dir, 'bad.json');
+			writeFileSync(file, typeof course === 'string' ? course : JSON.stringify(course));
+			return run(['course', file]);
+		};
+		expect(check('{').stderr).toContain('not valid JSON');
+		expect(check({ obstacles: [{ type: 'loop' }] }).stderr).toContain('obstacles[0]');
+		const onStart = { type: 'box', pos: [0, 0.1, 0], size: [1, 0.2, 1] };
+		expect(check({ obstacles: [onStart] }).stderr).toContain('spawns inside');
+		const random = Array.from({ length: 60 }, (_, i) => ({
+			type: 'box',
+			pos: [2 + i * 0.1373, 0.0517 * ((i * 7) % 5), ((i * 37) % 19) / 7.3],
+			size: [0.1 + ((i * 13) % 17) / 31, 0.1, 0.1 + ((i * 11) % 23) / 37]
+		}));
+		const big = check({ obstacles: random });
+		expect(big.status).toBe(1);
+		expect(big.stderr).toContain('over the 512-byte limit');
+		expect(big.stdout).not.toContain('#/1/');
+	});
 });

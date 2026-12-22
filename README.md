@@ -42,6 +42,15 @@ points it to:
   the CLI and simulator as one file without dependencies (Node.js 20+), built
   by `apps/cli/build.ts`.
 
+## Creating courses
+
+The **Course** tab on the website makes a prompt from your own description of
+a course. The assistant writes the course as JSON, checks it with
+`creature.mjs course` (measurements, warnings and an image) and returns a link.
+Its guide is [`courses.txt`](https://mkaandorp.github.io/critter-circuit/courses.txt),
+built from [docs/course-guide.md](docs/course-guide.md) and
+[docs/challenge-format.md](docs/challenge-format.md).
+
 Agents working inside this repository can follow [AGENTS.md](AGENTS.md).
 
 ## Documentation

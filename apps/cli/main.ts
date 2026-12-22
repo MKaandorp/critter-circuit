@@ -5,7 +5,14 @@
  */
 
 import { readFileSync, writeFileSync } from 'node:fs';
-import { CREATURES, WORLDS, worldPreset, creaturePreset } from '../../packages/challenges/index.ts';
+import {
+	CREATURES,
+	WORLDS,
+	compactWorld,
+	creaturePreset,
+	normalizeWorld,
+	worldPreset
+} from '../../packages/challenges/index.ts';
 import {
 	DEFAULT_SITE,
 	UrlError,
@@ -28,6 +35,8 @@ import {
 	buildWorld,
 	type EvaluationResult
 } from '../../packages/simulation/index.ts';
+import { describeCourse, formatCourse } from './course.ts';
+import { drawCourse } from './course-image.ts';
 import { formatInspect, inspectChallenge } from './inspect.ts';
 
 const HELP = `creature - Critter Circuit CLI (offline; URLs are decoded locally)
@@ -41,6 +50,8 @@ Usage:
   creature benchmark <challenge-url> <brain.js> [--runs N] [--json]
   creature size     <url> [--json]
   creature compare  <solution-url-a> <solution-url-b> [--json]
+  creature course   <course.json|url> [--creature quadruped|<challenge-url>] [--image course.png] [--json]
+  creature course   <url> --definition        (prints the course as JSON, to adapt it)
   creature challenges [--world flat|uphill|course] [--creature quadruped|tripod|snake|biped] [--base URL]
 
 Notes:
@@ -58,7 +69,15 @@ interface Args {
 function parseArgs(argv: string[]): Args {
 	const positional: string[] = [];
 	const flags: Record<string, string | boolean> = {};
-	const valued = new Set(['telemetry-file', 'base', 'runs', 'world', 'creature', 'replay-file']);
+	const valued = new Set([
+		'telemetry-file',
+		'base',
+		'runs',
+		'world',
+		'creature',
+		'replay-file',
+		'image'
+	]);
 	for (let i = 0; i < argv.length; i++) {
 		const a = argv[i];
 		if (a.startsWith('--')) {
@@ -410,6 +429,67 @@ async function cmdBenchmark(args: Args) {
 	else for (const [k, v] of Object.entries(report)) out(`${k.padEnd(36)} ${v}`);
 }
 
+async function cmdCourse(args: Args) {
+	const input = args.positional[0];
+	if (!input) throw new UsageError('usage: creature course <course.json|url>');
+	const isUrl = input.includes('#');
+	if (args.flags.definition) {
+		if (!isUrl) throw new UsageError('--definition needs a challenge URL');
+		json(compactWorld(decodeUrl(input).world));
+		return;
+	}
+	const wanted = typeof args.flags.creature === 'string' ? args.flags.creature : undefined;
+	const creatureUrl = wanted?.includes('#') ? wanted : undefined;
+	const creature = creatureUrl
+		? decodeUrl(creatureUrl).creature
+		: isUrl && !wanted
+			? decodeUrl(input).creature
+			: creaturePreset(wanted ?? 'quadruped');
+
+	let world;
+	if (isUrl) world = decodeUrl(input).world;
+	else {
+		let text;
+		try {
+			text = readFileSync(input, 'utf8');
+		} catch (e) {
+			throw new UsageError(`cannot read course file "${input}": ${(e as Error).message}`);
+		}
+		try {
+			world = normalizeWorld(JSON.parse(text));
+		} catch (e) {
+			if (e instanceof SyntaxError)
+				throw new UsageError(`${input} is not valid JSON: ${e.message}`);
+			throw e;
+		}
+	}
+	const challenge = { world, creature };
+	// Fails if the creature would start inside an obstacle.
+	(await createEvaluator(challenge)).dispose();
+
+	const url = encodeChallenge(
+		challenge,
+		baseOf(creatureUrl ?? (isUrl ? input : '#/1/w/c'), args.flags)
+	);
+	const size = sizeReport(url).segments.find((s) => s.name === 'world')!;
+	const report = describeCourse(challenge);
+	const tooBig = size.bytes > size.limit;
+	if (typeof args.flags.image === 'string') writeFileSync(args.flags.image, drawCourse(challenge));
+	if (args.flags.json)
+		json({ ...report, bytes: size.bytes, bytesLimit: size.limit, url: tooBig ? null : url });
+	else {
+		out(formatCourse(report));
+		out(`\nsize ${size.bytes}/${size.limit} bytes`);
+		if (!tooBig) out(`\n${url}`);
+	}
+	if (tooBig) {
+		process.stderr.write(
+			`error: the course is ${size.bytes} bytes compressed, over the ${size.limit}-byte limit for a URL. Use fewer or more regular obstacles (steps and scatter are compact).\n`
+		);
+		process.exitCode = 1;
+	}
+}
+
 function cmdChallenges(args: Args) {
 	const base = typeof args.flags.base === 'string' ? args.flags.base : DEFAULT_SITE;
 	if (args.flags.world || args.flags.creature) {
@@ -439,6 +519,7 @@ const COMMANDS: Record<string, (a: Args) => Promise<void> | void> = {
 	bench: cmdBenchmark,
 	size: cmdSize,
 	compare: cmdCompare,
+	course: cmdCourse,
 	challenges: cmdChallenges
 };
 

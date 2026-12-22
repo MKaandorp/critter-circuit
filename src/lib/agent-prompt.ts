@@ -1,7 +1,7 @@
 /** The prompt a player pastes into any AI assistant that can run code. */
-export function agentPrompt(challengeUrl: string): string {
+export function agentPrompt(challengeUrl: string, seconds: number): string {
 	const site = challengeUrl.slice(0, challengeUrl.indexOf('#'));
-	return `Solve this Critter Circuit challenge: write a JavaScript "brain" that moves a simulated creature as far forward as possible in 10 seconds.
+	return `Solve this Critter Circuit challenge: write a JavaScript "brain" that moves a simulated creature as far forward as possible in ${seconds} seconds.
 
 Challenge URL (keep it complete, the challenge is encoded after the #):
 ${challengeUrl}
@@ -14,4 +14,26 @@ ${challengeUrl}
 5. When progress stagnates, run "node creature.mjs share" and give me the complete solution URL, its score and the critter's name.
 
 Only report scores measured by the simulator. If you can't run code, tell me instead of guessing.`;
+}
+
+/** The prompt for building a course. `wishes` is the player's own description. */
+export function coursePrompt(challengeUrl: string, wishes: string): string {
+	const site = challengeUrl.slice(0, challengeUrl.indexOf('#'));
+	return `Create a Critter Circuit course for me: a small 3D world that a simulated creature tries to cross.
+
+My wishes for the course:
+${wishes.trim() || '(none given: ask me what kind of course I want before you start)'}
+
+1. Read the guide: ${new URL('courses.txt', site).href}
+2. Download the tools, a single file that needs only Node.js 20+: ${new URL('creature.mjs', site).href}
+   If you have no internet access, ask me to attach both files.
+3. Write the course as course.json and check it:
+   node creature.mjs course course.json --creature "<challenge URL>" --image course.png
+4. Read the measurements, look at course.png, and compare both with each of my wishes. Fix what doesn't match and check again.
+5. Give me the complete course URL, a short description, and any wish you couldn't meet exactly.
+
+Challenge URL with the creature to use (keep it complete). Its course is the one I have open now; only adapt it if my wishes ask for that:
+${challengeUrl}
+
+If you can't run code, tell me instead of returning a course you haven't checked.`;
 }

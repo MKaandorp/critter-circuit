@@ -1,8 +1,8 @@
 <script lang="ts">
 	import { agentPrompt } from '../agent-prompt.ts';
 
-	let { challengeUrl }: { challengeUrl: string } = $props();
-	const prompt = $derived(challengeUrl ? agentPrompt(challengeUrl) : '');
+	let { challengeUrl, seconds }: { challengeUrl: string; seconds: number } = $props();
+	const prompt = $derived(challengeUrl ? agentPrompt(challengeUrl, seconds) : '');
 </script>
 
 <h3>Let your AI solve it</h3>

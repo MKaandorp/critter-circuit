@@ -7,11 +7,12 @@
 	import SizeMeter from '../lib/components/SizeMeter.svelte';
 	import ApiReference from '../lib/components/ApiReference.svelte';
 	import CliHelp from '../lib/components/CliHelp.svelte';
+	import CourseCreator from '../lib/components/CourseCreator.svelte';
 	import { speciesName } from '../../packages/identity/index.ts';
 	import { CREATURES, WORLDS } from '../../packages/challenges/index.ts';
 
 	const app = new App();
-	let tab = $state<'brain' | 'api' | 'cli' | 'race'>('brain');
+	let tab = $state<'brain' | 'api' | 'cli' | 'race' | 'course'>('brain');
 	let compareInput = $state('');
 
 	onMount(() => {
@@ -110,7 +111,7 @@
 			<button
 				class="primary"
 				title="Copy a prompt that lets your AI assistant solve this challenge"
-				onclick={() => app.copy(agentPrompt(app.challengeUrl), 'Prompt')}
+				onclick={() => app.copy(agentPrompt(app.challengeUrl, app.duration), 'Prompt')}
 				data-testid="copy-prompt"
 			>
 				Copy AI prompt
@@ -220,6 +221,7 @@
 				<button class={{ on: tab === 'api' }} onclick={() => (tab = 'api')}>API</button>
 				<button class={{ on: tab === 'cli' }} onclick={() => (tab = 'cli')}>AI agent</button>
 				<button class={{ on: tab === 'race' }} onclick={() => (tab = 'race')}>Race</button>
+				<button class={{ on: tab === 'course' }} onclick={() => (tab = 'course')}> Course </button>
 			</nav>
 
 			{#if tab === 'brain'}
@@ -273,7 +275,14 @@
 			{:else if tab === 'api'}
 				<div class="scroll"><ApiReference creature={app.creature} world={app.world} /></div>
 			{:else if tab === 'cli'}
-				<div class="scroll"><CliHelp challengeUrl={app.challengeUrl} /></div>
+				<div class="scroll"><CliHelp challengeUrl={app.challengeUrl} seconds={app.duration} /></div>
+			{:else if tab === 'course'}
+				<div class="scroll">
+					<CourseCreator
+						challengeUrl={app.challengeUrl}
+						oncopy={(prompt: string) => app.copy(prompt, 'Prompt')}
+					/>
+				</div>
 			{:else}
 				<div class="scroll race">
 					<p>
@@ -512,6 +521,7 @@
 	}
 	.tabs button {
 		box-shadow: none;
+		white-space: nowrap;
 	}
 	.brain {
 		display: flex;

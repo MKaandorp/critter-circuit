@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { creaturePreset, worldPreset } from '../packages/challenges/index.ts';
+import { creaturePreset, normalizeWorld, worldPreset } from '../packages/challenges/index.ts';
 import { critterIdentity } from '../packages/identity/index.ts';
 import { decodeUrl, encodeChallenge, encodeSolution } from '../packages/serialization/index.ts';
 import { evaluateBrain } from '../packages/simulation/index.ts';
@@ -112,6 +112,41 @@ test('gives AI assistants everything they need to compete', async ({ page, reque
 	const cli = await request.get(/http\S+creature\.mjs/.exec(prompt)![0]);
 	expect(cli.ok()).toBe(true);
 	expect(await cli.text()).toContain('creature evaluate');
+});
+
+test('makes a prompt for building a course from the wishes of a player', async ({
+	page,
+	request
+}) => {
+	await page.goto('/');
+	await browserScore(page);
+	await page.context().grantPermissions(['clipboard-read', 'clipboard-write']);
+	await page.getByRole('button', { name: 'Course', exact: true }).click();
+	await page.getByTestId('course-wishes').fill('A bridge over a "wide" gap & some ice');
+	await page.getByTestId('copy-course-prompt').click();
+	await expect(page.getByText('Prompt copied')).toBeVisible();
+	const prompt = await page.evaluate(() => navigator.clipboard.readText());
+	expect(prompt).toContain('A bridge over a "wide" gap & some ice');
+	expect(decodeUrl(/^http\S+#\S+$/m.exec(prompt)![0]).creature).toEqual(
+		creaturePreset('quadruped')
+	);
+	const guide = await (await request.get(/http\S+courses\.txt/.exec(prompt)![0])).text();
+	expect(guide).toContain('### Obstacles');
+	expect(guide).not.toContain('## Creature');
+});
+
+test('opens a course made by an assistant', async ({ page }) => {
+	const world = normalizeWorld({
+		name: 'Temple Run',
+		sim: { duration: 5 },
+		obstacles: [{ type: 'steps', x: 1, count: 3, depth: 0.4, height: 0.04 }]
+	});
+	const url = encodeChallenge({ world, creature: creaturePreset('biped') }, '');
+	await page.goto('/' + hashOf(url));
+	await browserScore(page);
+	await expect(page.getByTestId('world-select')).toContainText('Temple Run');
+	await page.getByRole('button', { name: 'AI agent' }).click();
+	await expect(page.getByTestId('agent-prompt')).toContainText('in 5 seconds');
 });
 
 test('explains malformed URLs', async ({ page }) => {
