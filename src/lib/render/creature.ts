@@ -5,7 +5,7 @@
 
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
-import type { CreatureDef } from '../../../packages/challenges/index.ts';
+import type { BodyDef, CreatureDef } from '../../../packages/challenges/index.ts';
 import type { Replay } from '../../../packages/simulation/engine.ts';
 
 export interface CreatureViewOptions {
@@ -28,6 +28,45 @@ const tmpQb = new THREE.Quaternion();
 const tmpV = new THREE.Vector3();
 const tmpV2 = new THREE.Vector3();
 
+/** Space between the highest body part and the middle of the name tag, in metres. */
+const TAG_GAP = 0.07;
+const TAG_HEIGHT = 0.075;
+
+/** The critter's name in its own colour, outlined so that it is readable on any background. */
+function nameTexture(name: string, color: string): { map: THREE.CanvasTexture; aspect: number } {
+	const font = '700 72px ui-rounded, "SF Pro Rounded", Nunito, system-ui, sans-serif';
+	const canvas = document.createElement('canvas');
+	const g = canvas.getContext('2d')!;
+	g.font = font;
+	canvas.width = Math.ceil(g.measureText(name).width) + 40;
+	canvas.height = 112;
+	// Resizing a canvas resets its state.
+	g.font = font;
+	g.textAlign = 'center';
+	g.textBaseline = 'middle';
+	g.lineJoin = 'round';
+	g.lineWidth = 16;
+	g.strokeStyle = '#ffffff';
+	g.strokeText(name, canvas.width / 2, 58);
+	g.fillStyle = color;
+	g.fillText(name, canvas.width / 2, 58);
+	const map = new THREE.CanvasTexture(canvas);
+	map.colorSpace = THREE.SRGBColorSpace;
+	map.anisotropy = 4;
+	return { map, aspect: canvas.width / canvas.height };
+}
+
+/** How far a body reaches above its centre. */
+function reachUp(b: BodyDef, rotation: THREE.Quaternion): number {
+	if (b.shape === 'sphere') return b.size[0];
+	// The world's up direction, seen from the body.
+	tmpV.set(0, 1, 0).applyQuaternion(tmpQa.copy(rotation).invert());
+	if (b.shape === 'capsule') return (Math.abs(tmpV.y) * b.size[1]) / 2 + b.size[0];
+	return (
+		(Math.abs(tmpV.x) * b.size[0] + Math.abs(tmpV.y) * b.size[1] + Math.abs(tmpV.z) * b.size[2]) / 2
+	);
+}
+
 export class CreatureView {
 	readonly group = new THREE.Group();
 	readonly bodies: THREE.Object3D[] = [];
@@ -36,11 +75,28 @@ export class CreatureView {
 	private masses: number[];
 	private totalMass: number;
 	readonly com = new THREE.Vector3();
+	private def: CreatureDef;
+	private tag: THREE.Sprite;
+	private tagPlaced = false;
 
 	constructor(def: CreatureDef, opts: CreatureViewOptions = {}) {
 		this.masses = def.bodies.map((b) => b.mass);
 		this.totalMass = this.masses.reduce((a, b) => a + b, 0);
+		this.def = def;
 		const ghost = Boolean(opts.ghost);
+		this.tag = new THREE.Sprite(
+			new THREE.SpriteMaterial({
+				transparent: true,
+				opacity: ghost ? 0.7 : 1,
+				depthTest: false,
+				depthWrite: false,
+				toneMapped: false,
+				fog: false
+			})
+		);
+		this.tag.visible = false;
+		this.tag.renderOrder = ghost ? 1 : 2;
+		this.group.add(this.tag);
 		for (const b of def.bodies) {
 			const holder = new THREE.Object3D();
 			let geo: THREE.BufferGeometry;
@@ -112,6 +168,31 @@ export class CreatureView {
 		this.skins.forEach((skin, i) => skin.color.set(colors[i]));
 	}
 
+	/** Show the individual's name above its head. */
+	setName(name: string, color: string) {
+		const { map, aspect } = nameTexture(name, color);
+		this.tag.material.map?.dispose();
+		this.tag.material.map = map;
+		this.tag.material.needsUpdate = true;
+		this.tag.scale.set(TAG_HEIGHT * aspect, TAG_HEIGHT, 1);
+		this.tag.visible = true;
+	}
+
+	/** Moves the name tag along, smoothly so that it stays readable; call after posing the bodies. */
+	followTag(dt: number) {
+		// The head is the part with the eyes.
+		const head = this.def.eyes.length ? this.bodies[this.def.eyes[0].body].position : this.com;
+		let top = -Infinity;
+		this.bodies.forEach((o, i) => {
+			top = Math.max(top, o.position.y + reachUp(this.def.bodies[i], o.quaternion));
+		});
+		tmpV2.set(head.x, top + TAG_GAP, head.z);
+		// Don't glide across the course when the replay restarts or is scrubbed.
+		const jump = !this.tagPlaced || this.tag.position.distanceTo(tmpV2) > 0.6;
+		this.tag.position.lerp(tmpV2, jump ? 1 : 1 - Math.exp(-dt * 12));
+		this.tagPlaced = true;
+	}
+
 	/** Apply recorded transforms at time t (seconds), interpolating between frames. */
 	setTime(replay: Replay, t: number) {
 		const f = Math.max(0, Math.min(replay.frames - 1, t / replay.dt));
@@ -178,6 +259,7 @@ export class CreatureView {
 	}
 
 	dispose() {
+		this.tag.material.map?.dispose();
 		this.group.traverse((o) => {
 			const m = o as THREE.Mesh;
 			if (m.geometry) m.geometry.dispose();

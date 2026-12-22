@@ -38,9 +38,14 @@
 	});
 
 	// Separate from building the view, so a new brain doesn't reset the camera.
-	$effect(() => creatureView?.setColors(app.critter.colors));
 	$effect(() => {
-		if (app.ghostCritter) ghostView?.setColors(app.ghostCritter.colors);
+		creatureView?.setColors(app.critter.colors);
+		creatureView?.setName(app.critter.name, app.critter.color);
+	});
+	$effect(() => {
+		if (!app.ghostCritter) return;
+		ghostView?.setColors(app.ghostCritter.colors);
+		ghostView?.setName(app.ghostCritter.name, app.ghostCritter.color);
 	});
 
 	$effect(() => {
@@ -99,11 +104,13 @@
 		if (creatureView) {
 			if (replay) creatureView.setTime(replay, app.time);
 			creatureView.wobble(delta);
+			creatureView.followTag(delta);
 		}
 		const ghostReplay = app.ghost?.result?.replay;
 		if (ghostView && ghostReplay) {
 			ghostView.setTime(ghostReplay, app.time);
 			ghostView.wobble(delta);
+			ghostView.followTag(delta);
 		}
 		if (creatureView && camera && controls) {
 			if (app.camera === 'follow') {
