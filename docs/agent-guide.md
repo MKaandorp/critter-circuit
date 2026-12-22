@@ -73,6 +73,12 @@ console.log(results.map((r) => r.score)); // also: status, falls, timeUpright, .
 await pool.dispose();
 ```
 
+To steer the creature yourself instead of running a brain, import
+`createSimulation(challenge)`. It has `step(commands, ticks)`, `sense()`,
+`progress`, `speed`, `upright` and `done`, and can go back to an earlier moment
+with `save()` and `restore(moment)`. A brain that returns the same commands
+gets exactly the same score.
+
 Generate the brains from code, keep what works, and choose your own strategy.
 Tuning numbers only gets the most out of one idea: also try different gaits,
 sensor feedback, rolling or hopping.

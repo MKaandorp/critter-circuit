@@ -52,6 +52,25 @@ await pool.dispose();
 
 Results are identical to sequential evaluation (tested).
 
+## Steering the creature yourself
+
+```ts
+import { createSimulation } from './packages/simulation/index.ts';
+
+const sim = await createSimulation(challenge);
+sim.step(commands, 3); // hold for 3 brain ticks
+sim.sense(); // what think() would receive
+const moment = sim.save();
+sim.step(other, 3); // sim.progress, sim.speed, sim.upright, sim.t, sim.done
+sim.restore(moment); // as often as you like
+sim.dispose();
+```
+
+Candidates can share their history this way: one brain tick takes about 0.2 ms, a
+complete run 60 ms. A brain that returns the same commands gets exactly the
+same score. Brains that only replay commands don't react to anything, so
+expect little of them on other courses.
+
 ## Measured speed
 
 Apple Silicon laptop, Node 22.23, `creature benchmark … --runs 20` with

@@ -7,10 +7,11 @@
 
 import type { Challenge } from '../challenges/index.ts';
 import { BrainError, BrainSandbox, type SandboxLimits } from '../brain-runtime/index.ts';
-import { datan2, qconj, qmul, qrot, qrotInv, vnorm, type Quat, type Vec3 } from '../shared/math.ts';
-import { GROUP_RAY, buildWorld, type BuiltWorld } from './build.ts';
+import { qrot, type Quat, type Vec3 } from '../shared/math.ts';
+import { buildWorld } from './build.ts';
 import { loadRapier, type Rapier } from './rapier.ts';
 import { creatureInfo } from './info.ts';
+import { Simulation } from './simulation.ts';
 
 export interface EvaluateOptions {
 	/** Collect per-brain-tick telemetry (positions, commands, sensors). */
@@ -94,25 +95,8 @@ export interface EvaluationResult extends Metrics {
 const UPRIGHT_THRESHOLD = 0.5; // cos(60 deg)
 const FALL_THRESHOLD = 0.3; // cos(~73 deg)
 const RECOVER_THRESHOLD = 0.6;
-const CONTACT_DISTANCE = 0.005;
-
 function q(r: { x: number; y: number; z: number; w: number }): Quat {
 	return [r.x, r.y, r.z, r.w];
-}
-
-function v(r: { x: number; y: number; z: number }): Vec3 {
-	return [r.x, r.y, r.z];
-}
-
-function num(x: number): string {
-	// JSON-safe number formatting (shortest round-trip representation).
-	return Number.isFinite(x) ? String(x) : '0';
-}
-
-function arr(values: ArrayLike<number>): string {
-	let s = '[';
-	for (let i = 0; i < values.length; i++) s += (i ? ',' : '') + num(values[i]);
-	return s + ']';
 }
 
 export interface PreparedChallenge {
@@ -183,162 +167,12 @@ export function runSimulation(
 	}
 	brainMs += performance.now() - b0;
 
-	const built: BuiltWorld = buildWorld(R, challenge);
-	const { world, bodies, colliders, hinges, masses, totalMass, forward, right } = built;
-	const nAct = hinges.length;
-	const commands = new Float64Array(nAct);
-	const targets = new Float64Array(nAct);
-	const servo = new Float64Array(nAct);
+	const run = new Simulation(R, challenge);
+	const { built, contacts, angles, initialCom: com0 } = run;
+	const { bodies, hinges, right } = built;
+	const commands = new Float64Array(hinges.length);
 	const sensors = cd.sensors;
 	const contactBodies = sensors.c;
-	const creatureHandles = built.creatureColliderHandles;
-
-	// Neutral command (0) maps to the middle of the joint range.
-	for (let i = 0; i < nAct; i++) {
-		const h = hinges[i];
-		targets[i] = (h.min + h.max) / 2;
-		servo[i] = 0;
-	}
-
-	const com = (): Vec3 => {
-		let x = 0;
-		let y = 0;
-		let z = 0;
-		for (let i = 0; i < bodies.length; i++) {
-			const p = bodies[i].translation();
-			x += p.x * masses[i];
-			y += p.y * masses[i];
-			z += p.z * masses[i];
-		}
-		return [x / totalMass, y / totalMass, z / totalMass];
-	};
-
-	const com0 = com();
-	const progressOf = (c: Vec3) =>
-		(c[0] - com0[0]) * forward[0] + (c[1] - com0[1]) * forward[1] + (c[2] - com0[2]) * forward[2];
-
-	const angles = new Float64Array(nAct);
-	const rates = new Float64Array(nAct);
-	const contacts = new Float64Array(contactBodies.length);
-
-	const readJoints = () => {
-		for (let i = 0; i < nAct; i++) {
-			const h = hinges[i];
-			const qp = q(h.parent.rotation());
-			const qc = q(h.child.rotation());
-			const fp = qmul(qp, h.frame1);
-			const rel = qmul(qconj(fp), qmul(qc, h.frame2));
-			// Twist around the joint frame's X axis.
-			let x = rel[0];
-			let w = rel[3];
-			if (w < 0) {
-				x = -x;
-				w = -w;
-			}
-			angles[i] = 2 * datan2(x, w);
-			const axis = qrot(fp, [1, 0, 0]);
-			const wp = h.parent.angvel();
-			const wc = h.child.angvel();
-			rates[i] = (wc.x - wp.x) * axis[0] + (wc.y - wp.y) * axis[1] + (wc.z - wp.z) * axis[2];
-		}
-	};
-
-	const readContacts = () => {
-		for (let k = 0; k < contactBodies.length; k++) {
-			const col = colliders[contactBodies[k]];
-			let touching = 0;
-			world.contactPairsWith(col, (other) => {
-				if (touching || creatureHandles.has(other.handle)) return;
-				world.contactPair(col, other, (m) => {
-					for (let i = 0; i < m.numContacts(); i++) {
-						if (m.contactDist(i) < CONTACT_DISTANCE) {
-							touching = 1;
-							return;
-						}
-					}
-				});
-			});
-			contacts[k] = touching;
-		}
-	};
-
-	// Mean contact force per body since the previous brain tick, in newtons.
-	const loadBodies = sensors.load;
-	let loads: number[] = loadBodies.map(() => 0);
-	const loadSums = new Float64Array(loadBodies.length);
-	const accumulateLoads = () => {
-		for (let k = 0; k < loadBodies.length; k++) {
-			const col = colliders[loadBodies[k]];
-			world.contactPairsWith(col, (other) => {
-				if (creatureHandles.has(other.handle)) return;
-				world.contactPair(col, other, (m) => {
-					for (let i = 0; i < m.numContacts(); i++) loadSums[k] += m.contactImpulse(i);
-				});
-			});
-		}
-	};
-	const readLoads = () => {
-		loads = Array.from(loadSums, (impulse) => impulse / brainDt);
-		loadSums.fill(0);
-	};
-
-	// Mean acceleration of the root body since the previous brain tick (gravity not included).
-	let lastVelocity: Vec3 = [0, 0, 0];
-	let acceleration: Vec3 = [0, 0, 0];
-	const readAcceleration = () => {
-		const now = v(bodies[0].linvel());
-		const change: Vec3 = [
-			(now[0] - lastVelocity[0]) / brainDt,
-			(now[1] - lastVelocity[1]) / brainDt,
-			(now[2] - lastVelocity[2]) / brainDt
-		];
-		lastVelocity = now;
-		acceleration = qrotInv(q(bodies[0].rotation()), change);
-	};
-
-	const rays = sensors.r.map((r) => ({ ...r, dirN: vnorm(r.dir) }));
-	const rayValues = new Float64Array(rays.length);
-	const readRays = () => {
-		for (let k = 0; k < rays.length; k++) {
-			const r = rays[k];
-			const body = bodies[r.body];
-			const qb = q(body.rotation());
-			const p = v(body.translation());
-			const o = qrot(qb, r.from);
-			const d = qrot(qb, r.dirN);
-			const ray = new R.Ray(
-				{ x: p[0] + o[0], y: p[1] + o[1], z: p[2] + o[2] },
-				{ x: d[0], y: d[1], z: d[2] }
-			);
-			const hit = world.castRay(ray, r.range, true, undefined, GROUP_RAY);
-			rayValues[k] = hit ? hit.timeOfImpact : r.range;
-		}
-	};
-
-	const buildState = (t: number): string => {
-		let s = `{"t":${num(t)},"dt":${num(brainDt)}`;
-		if (nAct > 0 && (sensors.a || sensors.v)) readJoints();
-		if (sensors.a) s += `,"a":${arr(angles)}`;
-		if (sensors.v) s += `,"v":${arr(rates)}`;
-		if (contactBodies.length) {
-			readContacts();
-			s += `,"c":${arr(contacts)}`;
-		}
-		if (sensors.g || sensors.w || sensors.d) {
-			const root = bodies[0];
-			const q0 = q(root.rotation());
-			if (sensors.g) s += `,"g":${arr(qrotInv(q0, [0, -1, 0]))}`;
-			if (sensors.w) s += `,"w":${arr(qrotInv(q0, v(root.angvel())))}`;
-			if (sensors.d) s += `,"d":${arr(qrotInv(q0, forward))}`;
-		}
-		if (rays.length) {
-			readRays();
-			s += `,"r":${arr(rayValues)}`;
-		}
-		if (sensors.acc) s += `,"acc":${arr(acceleration)}`;
-		if (loadBodies.length) s += `,"load":${arr(loads)}`;
-		return s + '}';
-	};
 
 	// ---- recording buffers
 	let replay: Replay | undefined;
@@ -358,7 +192,7 @@ export function runSimulation(
 			replay.data[o + 5] = r.z;
 			replay.data[o + 6] = r.w;
 		}
-		replay.progress[frame] = progressOf(com());
+		replay.progress[frame] = run.progressOf(run.com());
 		frame++;
 	};
 	if (opts.replay) {
@@ -391,7 +225,7 @@ export function runSimulation(
 	let faulted = false;
 
 	const sample = (t: number) => {
-		const c = com();
+		const c = run.com();
 		const up = qrot(q(bodies[0].rotation()), [0, 1, 0])[1];
 		samples++;
 		if (up > UPRIGHT_THRESHOLD) upright++;
@@ -414,15 +248,15 @@ export function runSimulation(
 		if (telemetry) {
 			telemetry.t.push(t);
 			telemetry.com.push(c);
-			telemetry.progress.push(progressOf(c));
+			telemetry.progress.push(run.progressOf(c));
 			telemetry.upright.push(up);
 			telemetry.commands.push(Array.from(commands));
-			if (!(sensors.a || sensors.v)) readJoints();
+			if (!(sensors.a || sensors.v)) run.readJoints();
 			telemetry.angles.push(Array.from(angles));
 			if (!contactBodies.length) telemetry.contacts.push([]);
 			else telemetry.contacts.push(Array.from(contacts));
-			if (sensors.acc) (telemetry.acc ??= []).push(acceleration);
-			if (loadBodies.length) (telemetry.loads ??= []).push(loads);
+			if (sensors.acc) (telemetry.acc ??= []).push(run.acceleration);
+			if (sensors.load.length) (telemetry.loads ??= []).push(run.loads);
 		}
 	};
 
@@ -432,12 +266,11 @@ export function runSimulation(
 		if (step % stepsPerTick === 0) {
 			const t = step * physicsDt;
 			const bs = performance.now();
-			if (sensors.acc) readAcceleration();
-			if (loadBodies.length) readLoads();
+			run.readIntervalSensors();
 			if (!faulted) {
 				sandbox.logTime = t;
 				try {
-					sandbox.think(buildState(t), commands);
+					sandbox.think(run.senseJson(t), commands);
 					result.brainCalls++;
 				} catch (e) {
 					const err = e instanceof BrainError ? e : new BrainError('runtime', String(e));
@@ -448,37 +281,22 @@ export function runSimulation(
 				}
 			} else if (contactBodies.length || sensors.a || sensors.v) {
 				// Keep sensors fresh for telemetry even after a fault.
-				if (sensors.a || sensors.v) readJoints();
-				if (contactBodies.length) readContacts();
+				if (sensors.a || sensors.v) run.readJoints();
+				if (contactBodies.length) run.readContacts();
 			}
 			brainMs += performance.now() - bs;
-			for (let i = 0; i < nAct; i++) {
-				const h = hinges[i];
-				targets[i] = h.min + ((commands[i] + 1) / 2) * (h.max - h.min);
-			}
+			run.command(commands);
 			sample(t);
 		}
-		// Servo targets slew toward the commanded angle at the joint's speed limit.
-		for (let i = 0; i < nAct; i++) {
-			const h = hinges[i];
-			const maxStep = h.def.speed * physicsDt;
-			const d = targets[i] - servo[i];
-			if (d === 0) continue;
-			servo[i] += d > maxStep ? maxStep : d < -maxStep ? -maxStep : d;
-			(
-				h.joint as unknown as { configureMotorPosition(t: number, k: number, d: number): void }
-			).configureMotorPosition(servo[i], h.def.stiffness, h.def.damping);
-		}
 		const ps = performance.now();
-		world.step();
-		if (loadBodies.length) accumulateLoads();
+		run.physicsStep();
 		physicsMs += performance.now() - ps;
 		if (replay && (step + 1) % replayEvery === 0) recordFrame();
 	}
 
-	const c1 = com();
+	const c1 = run.com();
 	const delta: Vec3 = [c1[0] - com0[0], c1[1] - com0[1], c1[2] - com0[2]];
-	const fwd = delta[0] * forward[0] + delta[1] * forward[1] + delta[2] * forward[2];
+	const fwd = run.progressOf(c1);
 	const lat = delta[0] * right[0] + delta[2] * right[2];
 	const dx = c1[0] - prev[0];
 	const dz = c1[2] - prev[2];
@@ -499,7 +317,7 @@ export function runSimulation(
 	result.brainTimeMs = brainMs;
 	if (telemetry) result.telemetry = telemetry;
 	if (replay) result.replay = replay;
-	world.free();
+	run.dispose();
 	result.simulationTimeMs = performance.now() - t0;
 	return result;
 }
