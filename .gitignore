@@ -9,6 +9,7 @@ node_modules
 /.svelte-kit
 /build
 /static/creature.mjs
+/static/third-party-licenses.txt
 
 # OS
 .DS_Store

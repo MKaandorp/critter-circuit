@@ -85,3 +85,9 @@ checks on every pull request and push to `main`. When they all pass on
 
 The site is served from `/<repository>/`, so the workflow builds with
 `BASE_PATH=/<repository>`.
+
+## License
+
+[MIT](LICENSE). The build collects the license notices of all bundled packages
+in `third-party-licenses.txt`, which the site links to, and at the end of
+`creature.mjs`.

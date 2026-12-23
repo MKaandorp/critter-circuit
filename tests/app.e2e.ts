@@ -52,6 +52,15 @@ test.describe('browser and Node.js produce identical results', () => {
 	}
 });
 
+test('links to the third-party licenses', async ({ page }) => {
+	await page.goto('/');
+	const link = page.getByRole('link', { name: 'Licenses' });
+	const url = await link.evaluate((a: HTMLAnchorElement) => a.href);
+	const response = await page.request.get(url);
+	expect(response.ok()).toBe(true);
+	expect(await response.text()).toContain('Apache License');
+});
+
 test('loads the default challenge and shows a 3D viewport', async ({ page }) => {
 	await page.goto('/');
 	await browserScore(page);

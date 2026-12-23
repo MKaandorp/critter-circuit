@@ -1,6 +1,6 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 import { spawnSync } from 'node:child_process';
-import { mkdtempSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { creaturePreset, worldPreset } from '../../packages/challenges/index.ts';
@@ -36,6 +36,20 @@ describe('standalone creature.mjs', () => {
 		const shared = node('creature.mjs', 'share', URL, 'brain.js');
 		expect(shared.status).toBe(0);
 		expect(decodeUrl(shared.stdout.trim()).brain).toBe(BRAIN);
+	});
+
+	it('comes with the license notices of the packages it contains', () => {
+		const bundle = readFileSync(join(dir, 'creature.mjs'), 'utf8');
+		const site = readFileSync(join(dir, 'third-party-licenses.txt'), 'utf8');
+		for (const text of [bundle, site]) {
+			expect(text).toMatch(/@dimforge\/rapier3d-deterministic-compat@\d/);
+			expect(text).toMatch(/fflate@\d/);
+			expect(text).toContain('Fabrice Bellard');
+			expect(text).toContain('Apache License');
+		}
+		expect(bundle).toContain('// MIT License');
+		expect(site).toMatch(/^three@\d/m);
+		expect(site).toMatch(/^svelte@\d/m);
 	});
 
 	it('works as a library for search scripts', async () => {

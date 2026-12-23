@@ -147,6 +147,9 @@
 					</button>
 				{/snippet}
 			</Menu>
+			<a class="licenses" href="third-party-licenses.txt" target="_blank" rel="external">
+				Licenses
+			</a>
 		</div>
 	</header>
 
@@ -450,6 +453,12 @@
 		display: flex;
 		align-items: center;
 		gap: 8px;
+	}
+	.licenses {
+		order: -1;
+		color: inherit;
+		font-size: 12px;
+		opacity: 0.65;
 	}
 	:global(button) {
 		border: 0;

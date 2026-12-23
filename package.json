@@ -2,6 +2,7 @@
 	"name": "critter-competition",
 	"version": "0.0.1",
 	"private": true,
+	"license": "MIT",
 	"type": "module",
 	"bin": {
 		"creature": "./apps/cli/creature.ts"
