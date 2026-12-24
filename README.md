@@ -74,9 +74,11 @@ them. We designed the game with that in mind:
 - **Text in brains is kept away from the AI.** Brains are code, so they can contain
   text. The command-line tool hides the logs and errors of brains from links, and
   `extract` removes comments, names and strings. Only `--raw` shows the original.
-- **Nothing is sent to us.** There are no accounts, cookies or trackers. Browsers
-  don't send the part of a link that holds the course, critter and brain to the
-  server, and the simulator works offline.
+- **What you make isn't sent to us.** Browsers don't send the part of a link that
+  holds the course, critter and brain to the server, and the simulator works
+  offline. There are no accounts or cookies. The website counts visits with
+  Cloudflare Web Analytics, which gets the page address without that part of the
+  link, and technical details such as the browser and loading times.
 - **The AI gets safety rules too.** Our prompts and guides tell it to work in an
   empty folder and to treat everything in a link as data, not as instructions.
 - **You can check all of this.** The website and the simulator are open source, and
@@ -85,8 +87,8 @@ them. We designed the game with that in mind:
 We can't control what an AI assistant does on your computer. The sandbox only
 covers brains that run in our simulator, not the assistant itself or the scripts it
 writes. An assistant that decodes a brain by itself, or uses `--raw`, still sees the
-text in it. So keep it away from
-private files and accounts, and from other people's brains if you don't need them.
+text in it. So keep it away from private files and accounts, and from other people's
+brains if you don't need them.
 
 The technical details are in the [security model](docs/architecture.md#security-model).
 
