@@ -5,24 +5,25 @@ fragment. There is no server, database or preset lookup: even the built-in
 challenges are shared as self-contained segments.
 
 ```
-Challenge:  https://site/#/1/WORLD/CREATURE
-Solution:   https://site/#/1/WORLD/CREATURE/BRAIN
+Challenge:  https://site/#/2/WORLD/CREATURE
+Solution:   https://site/#/2/WORLD/CREATURE/BRAIN
 ```
 
 | Segment    | Content                                      | Compressed limit | Decompressed limit |
 | ---------- | -------------------------------------------- | ---------------- | ------------------ |
-| `1`        | format version                               | –                | –                  |
+| `2`        | format version                               | –                | –                  |
 | `WORLD`    | world, objective, simulation settings, seed  | 512 B            | 8 KiB              |
 | `CREATURE` | anatomy, joints, actuators, sensors, visuals | 1,024 B          | 16 KiB             |
 | `BRAIN`    | JavaScript source (UTF-8)                    | 2,048 B          | 64 KiB             |
 
 Each segment is serialized independently, compressed with raw DEFLATE
 (level 9, `fflate`) and encoded as unpadded Base64URL (`A–Z a–z 0–9 - _`).
-Segments can be swapped without re-encoding the others; the CLI's `share`
-and the website keep challenge segments byte-for-byte when replacing a brain.
+Segments can be swapped without re-encoding the others. The CLI's `share` and
+the website always write the canonical form, so nothing else that was in a link
+is passed on.
 
 The text before `#` (the site) is ignored when decoding. Bare fragments such
-as `#/1/…` are accepted everywhere.
+as `#/2/…` are accepted everywhere.
 
 ## Version
 
@@ -32,6 +33,22 @@ The version segment pins the serialization format, the physics engine build
 alter a decoded definition or a simulation result must introduce a new
 version; old versions must then keep their exact behaviour or be rejected
 with a clear message. Unknown versions are rejected.
+
+Version 2 removed the names of bodies and joints. Version 1 links still open and
+score the same, but their names are ignored: brains no longer see them in `init`,
+and species got another name because it follows from the code.
+
+## Text
+
+Links are made by strangers and read by AI agents, which could mistake text in a
+link for instructions. That is why worlds and creatures contain no free text at
+all: only numbers, colors and fixed words. Keep it that way when adding fields.
+Error messages about a link say where a mistake is but never quote it.
+
+A brain is code and can hold any text. The CLI hides the logs and error messages
+of a brain that comes from a link, and `extract` removes comments, renames
+variables and drops strings (`apps/cli/clean-brain.ts`); `--raw` skips that. An
+agent that decodes a link itself still sees everything.
 
 ## Canonical serialization
 
@@ -50,8 +67,8 @@ not depend on how a segment was compressed or on the site in the URL.
 The website and CLI also derive a **name and colour** (`packages/identity`), as
 in "a Mosswump named Pipkin". The species follows from the canonical creature
 code, the individual's name and colour from the brain source. Courses get a name
-from their canonical code too, such as "Crooked Ridge". Definitions have no name
-field: names can't be chosen. The colours in the creature definition set the
+from their canonical code too, such as "Crooked Ridge". Names can't be
+chosen. The colours in the creature definition set the
 light and dark parts, the brain sets the hue.
 
 Scores are never stored in URLs; they are always recomputed.
@@ -109,7 +126,7 @@ expansion.
 
 ## Objective
 
-Format version 1 implements `forward`:
+The format implements `forward`:
 
 > **score** = (final centre of mass − initial centre of mass) · forward
 > direction, after exactly `duration` simulated seconds.
@@ -124,7 +141,6 @@ sideways motion and path length do not count.
 {
 	"bodies": [
 		/* 1–24 */ {
-			"name": "torso", // unique
 			"shape": "box", // "box" | "sphere" | "capsule"
 			"size": [0.36, 0.12, 0.28], // box: full edges; sphere: [radius]; capsule: [radius, cylinder length] along local Y
 			"mass": 0.6, // kg; inertia follows from shape and mass
@@ -139,7 +155,6 @@ sideways motion and path length do not count.
 		/* 0–32 */
 		{
 			"type": "hinge",
-			"name": "fl_hip",
 			"parent": 0,
 			"child": 1,
 			"at": [0.13, -0.04, -0.165], // shared anchor, creature frame
@@ -151,7 +166,7 @@ sideways motion and path length do not count.
 			"stiffness": 15, // N·m/rad
 			"damping": 0.5
 		}, // N·m·s/rad
-		{ "type": "fixed", "name": "tail", "parent": 0, "child": 9, "at": [-0.2, 0, 0] }
+		{ "type": "fixed", "parent": 0, "child": 9, "at": [-0.2, 0, 0] }
 	],
 	"sensors": {
 		// defaults shown
@@ -184,7 +199,7 @@ otherwise snap together at t = 0 and inject energy.
 Untrusted definitions are validated before any physics object exists:
 
 - schema: types, ranges, required fields, unknown properties (catches typos);
-- `size` arity per shape; unique body names;
+- `size` arity per shape;
 - joints: indices exist, parent ≠ child, root is never a child, each body has
   at most one parent joint (a tree), every body connected to the root,
   non-zero axes, `min ≤ 0 ≤ max`;

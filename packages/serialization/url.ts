@@ -1,12 +1,16 @@
 /**
- * URL format (version 1):
+ * URL format (version 2):
  *
- *   Challenge: <site>#/1/WORLD/CREATURE
- *   Solution:  <site>#/1/WORLD/CREATURE/BRAIN
+ *   Challenge: <site>#/2/WORLD/CREATURE
+ *   Solution:  <site>#/2/WORLD/CREATURE/BRAIN
  *
  * Each segment is independently serialized (canonical JSON for world and
  * creature, raw UTF-8 source for the brain), compressed with raw DEFLATE and
  * encoded as unpadded Base64URL. Segments can be swapped independently.
+ *
+ * Version 1 is the same, except that bodies and joints had names, which are
+ * ignored. Links come from strangers and are read by AI agents, so apart from
+ * the brain nothing that is decoded, and no error message, contains their text.
  */
 
 import { FORMAT_VERSION, LIMITS } from '../shared/limits.ts';
@@ -22,6 +26,9 @@ import {
 	type WorldDef
 } from '../challenges/index.ts';
 import { SegmentError, compressedSizeOf, decodeSegment, encodeSegment } from './codec.ts';
+
+/** The oldest version that can still be read. */
+const OLDEST_VERSION = 1;
 
 export const DEFAULT_SITE = 'https://mkaandorp.github.io/critter-circuit/';
 
@@ -80,8 +87,7 @@ function segmentError(name: SegmentName, e: unknown): never {
 	if (e instanceof SegmentError) throw new UrlError(`${name} segment: ${e.message}`);
 	if (e instanceof ValidationError)
 		throw new UrlError(`${name} segment is not a valid ${name} definition: ${e.message}`);
-	if (e instanceof SyntaxError)
-		throw new UrlError(`${name} segment does not contain valid JSON (${e.message})`);
+	if (e instanceof SyntaxError) throw new UrlError(`${name} segment does not contain valid JSON`);
 	throw e;
 }
 
@@ -113,7 +119,7 @@ export function decodeBrain(segment: string): string {
 
 // ------------------------------------------------------------------ URLs
 
-/** Split a URL (or a bare "#/1/..." fragment) into its raw segments without decoding them. */
+/** Split a URL (or a bare "#/2/..." fragment) into its raw segments without decoding them. */
 export function parseUrl(url: string): UrlSegments {
 	const text = url.trim();
 	if (!text) throw new UrlError('empty URL');
@@ -123,24 +129,24 @@ export function parseUrl(url: string): UrlSegments {
 	if (hashAt >= 0) {
 		base = text.slice(0, hashAt);
 		fragment = text.slice(hashAt + 1);
-	} else if (text.startsWith('/1/') || /^\/\d+\//.test(text)) {
+	} else if (/^\/\d+\//.test(text)) {
 		fragment = text;
 	} else {
 		throw new UrlError(
-			'URL has no "#" fragment. Expected something like https://site/#/1/WORLD/CREATURE[/BRAIN]'
+			'URL has no "#" fragment. Expected something like https://site/#/2/WORLD/CREATURE[/BRAIN]'
 		);
 	}
 	if (!fragment.startsWith('/')) {
-		throw new UrlError(`fragment must start with "/" (got "#${fragment.slice(0, 20)}")`);
+		throw new UrlError('fragment must start with "/"');
 	}
 	const parts = fragment.slice(1).split('/');
 	while (parts.length > 0 && parts[parts.length - 1] === '') parts.pop();
 	const version = Number(parts[0]);
 	if (!/^\d+$/.test(parts[0] ?? ''))
-		throw new UrlError('missing format version segment (expected "#/1/...")');
-	if (version !== FORMAT_VERSION) {
+		throw new UrlError('missing format version segment (expected "#/2/...")');
+	if (version < OLDEST_VERSION || version > FORMAT_VERSION) {
 		throw new UrlError(
-			`unsupported format version ${version}; this build understands version ${FORMAT_VERSION}`
+			`unsupported format version ${version}; this build understands versions ${OLDEST_VERSION} to ${FORMAT_VERSION}`
 		);
 	}
 	if (parts.length < 3) {

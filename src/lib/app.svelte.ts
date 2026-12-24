@@ -152,9 +152,10 @@ export class App {
 			const world = decodeWorld(seg.world);
 			const creature = decodeCreature(seg.creature);
 			const brain = seg.brain ? decodeBrain(seg.brain) : undefined;
-			const sameCritter = seg.creature === this.creatureSeg;
-			this.setWorld(world, seg.world);
-			this.setCreature(creature, seg.creature);
+			const sameCritter = encodeCreature(creature) === this.creatureSeg;
+			// Encoded again, so that nothing else in the original link is passed on.
+			this.setWorld(world);
+			this.setCreature(creature);
 			if (brain !== undefined) this.brain = brain;
 			else if (!sameCritter) this.brain = DEFAULT_BRAIN;
 		} catch (e) {
@@ -168,7 +169,8 @@ export class App {
 		this.loadBest();
 	}
 
-	private setWorld(def: WorldDef, segment = encodeWorld(def)) {
+	private setWorld(def: WorldDef) {
+		const segment = encodeWorld(def);
 		const moved = segment !== this.worldSeg;
 		if (moved) this.clearRun();
 		this.world = def;
@@ -186,7 +188,8 @@ export class App {
 		this.time = 0;
 	}
 
-	private setCreature(def: CreatureDef, segment = encodeCreature(def)) {
+	private setCreature(def: CreatureDef) {
+		const segment = encodeCreature(def);
 		if (segment !== this.creatureSeg) this.clearRun();
 		this.creature = def;
 		this.creatureSeg = segment;

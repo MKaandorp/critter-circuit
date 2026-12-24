@@ -44,13 +44,13 @@ describe('load and acceleration sensors', () => {
 		const probe =
 			'function init(c) { console.log(JSON.stringify([c.sensors.acc, c.sensors.load])); } function think(s) { if (!s.t) console.log(JSON.stringify([s.acc, s.load])); return []; }';
 		const biped = await evaluateBrain({ world: flat, creature: creaturePreset('biped') }, probe);
-		expect(biped.logs.join()).toContain('[true,["l_foot","r_foot"]]');
+		expect(biped.logs.join()).toContain('[true,[3,6]]');
 		expect(biped.logs.join()).toContain('[[0,0,0],[0,0]]');
 		const quadruped = await evaluateBrain(
 			{ world: flat, creature: creaturePreset('quadruped') },
 			probe
 		);
-		expect(quadruped.logs.join()).not.toMatch(/true|foot|0,0/);
+		expect(quadruped.logs.join()).not.toMatch(/true|0,0/);
 	});
 
 	it('does not disturb the physics', async () => {

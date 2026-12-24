@@ -8,7 +8,7 @@ import type { BodyDef, CreatureDef, HingeJointDef, WorldDef } from './types.ts';
 import { normalizeCreature, normalizeWorld } from './definitions.ts';
 import { DEG, dcos, dsin, round, type Vec3 } from '../shared/math.ts';
 
-type BodyInput = Partial<BodyDef> & Pick<BodyDef, 'name' | 'shape' | 'size' | 'mass' | 'pos'>;
+type BodyInput = Partial<BodyDef> & Pick<BodyDef, 'shape' | 'size' | 'mass' | 'pos'>;
 type HingeInput = Omit<HingeJointDef, 'type'>;
 
 const r3 = (v: Vec3): Vec3 => [round(v[0]), round(v[1]), round(v[2])];
@@ -19,7 +19,6 @@ const hinge = (j: HingeInput) => ({ type: 'hinge' as const, ...j, at: r3(j.at), 
 function quadruped(): unknown {
 	const bodies: BodyInput[] = [
 		{
-			name: 'torso',
 			shape: 'box',
 			size: [0.36, 0.12, 0.28],
 			mass: 0.6,
@@ -28,18 +27,17 @@ function quadruped(): unknown {
 		}
 	];
 	const joints: unknown[] = [];
-	const legs: [string, number, number][] = [
-		['fl', 1, -1],
-		['fr', 1, 1],
-		['bl', -1, -1],
-		['br', -1, 1]
+	const legs: [number, number][] = [
+		[1, -1], // front left
+		[1, 1], // front right
+		[-1, -1], // back left
+		[-1, 1] // back right
 	];
-	for (const [id, sx, sz] of legs) {
+	for (const [sx, sz] of legs) {
 		const x = 0.13 * sx;
 		const z = 0.165 * sz;
 		const thigh = bodies.length;
 		bodies.push({
-			name: `${id}_thigh`,
 			shape: 'capsule',
 			size: [0.03, 0.1],
 			mass: 0.3,
@@ -48,7 +46,6 @@ function quadruped(): unknown {
 		});
 		const shin = bodies.length;
 		bodies.push({
-			name: `${id}_shin`,
 			shape: 'capsule',
 			size: [0.025, 0.1],
 			mass: 0.25,
@@ -57,7 +54,6 @@ function quadruped(): unknown {
 		});
 		joints.push(
 			hinge({
-				name: `${id}_hip`,
 				parent: 0,
 				child: thigh,
 				at: [x, -0.04, z],
@@ -70,7 +66,6 @@ function quadruped(): unknown {
 				damping: 0.5
 			}),
 			hinge({
-				name: `${id}_knee`,
 				parent: thigh,
 				child: shin,
 				at: [x, -0.17, z],
@@ -99,18 +94,17 @@ function quadruped(): unknown {
 
 function tripod(): unknown {
 	const bodies: BodyInput[] = [
-		{ name: 'core', shape: 'sphere', size: [0.13], mass: 0.8, pos: [0, 0, 0], color: '#6cc4ff' }
+		{ shape: 'sphere', size: [0.13], mass: 0.8, pos: [0, 0, 0], color: '#6cc4ff' }
 	];
 	const joints: unknown[] = [];
 	const headings = [90, 210, 330];
-	headings.forEach((psi, k) => {
+	headings.forEach((psi) => {
 		const u: Vec3 = [round(dsin(psi * DEG)), 0, round(dcos(psi * DEG))];
 		// Tangent axis perpendicular to the radial direction, horizontal.
 		const t: Vec3 = [u[2], 0, -u[0]];
 		const at = (d: number, y = 0): Vec3 => r3([u[0] * d, y, u[2] * d]);
 		const thigh = bodies.length;
 		bodies.push({
-			name: `leg${k}_thigh`,
 			shape: 'capsule',
 			size: [0.03, 0.12],
 			mass: 0.2,
@@ -120,7 +114,6 @@ function tripod(): unknown {
 		});
 		const shin = bodies.length;
 		bodies.push({
-			name: `leg${k}_shin`,
 			shape: 'capsule',
 			size: [0.025, 0.16],
 			mass: 0.18,
@@ -129,7 +122,6 @@ function tripod(): unknown {
 		});
 		joints.push(
 			hinge({
-				name: `leg${k}_hip`,
 				parent: 0,
 				child: thigh,
 				at: at(0.13),
@@ -142,7 +134,6 @@ function tripod(): unknown {
 				damping: 0.4
 			}),
 			hinge({
-				name: `leg${k}_knee`,
 				parent: thigh,
 				child: shin,
 				at: at(0.29),
@@ -171,14 +162,13 @@ function tripod(): unknown {
 
 function snake(): unknown {
 	const bodies: BodyInput[] = [
-		{ name: 'head', shape: 'sphere', size: [0.075], mass: 0.3, pos: [0, 0, 0], color: '#b48cff' }
+		{ shape: 'sphere', size: [0.075], mass: 0.3, pos: [0, 0, 0], color: '#b48cff' }
 	];
 	const joints: unknown[] = [];
 	const segments = 5;
 	for (let i = 1; i <= segments; i++) {
 		const cx = round(-0.2 - (i - 1) * 0.24);
 		bodies.push({
-			name: `seg${i}`,
 			shape: 'capsule',
 			size: [0.06, 0.14],
 			mass: 0.25,
@@ -189,7 +179,6 @@ function snake(): unknown {
 		const at: Vec3 = i === 1 ? [-0.075, -0.015, 0] : [round(cx + 0.12), -0.015, 0];
 		joints.push(
 			hinge({
-				name: `j${i}_${i % 2 ? 'yaw' : 'pitch'}`,
 				parent: i - 1,
 				child: i,
 				at,
@@ -219,7 +208,6 @@ function snake(): unknown {
 function biped(): unknown {
 	const bodies: BodyInput[] = [
 		{
-			name: 'body',
 			shape: 'box',
 			size: [0.26, 0.2, 0.22],
 			mass: 0.8,
@@ -228,15 +216,11 @@ function biped(): unknown {
 		}
 	];
 	const joints: unknown[] = [];
-	for (const [id, side] of [
-		['l', -1],
-		['r', 1]
-	] as const) {
+	for (const side of [-1, 1]) {
 		const z = 0.135 * side;
 		const thigh = bodies.length;
 		bodies.push(
 			{
-				name: `${id}_thigh`,
 				shape: 'capsule',
 				size: [0.035, 0.1],
 				mass: 0.22,
@@ -244,7 +228,6 @@ function biped(): unknown {
 				color: '#3fae8c'
 			},
 			{
-				name: `${id}_shin`,
 				shape: 'capsule',
 				size: [0.026, 0.12],
 				mass: 0.15,
@@ -252,7 +235,6 @@ function biped(): unknown {
 				color: '#8fe3c8'
 			},
 			{
-				name: `${id}_foot`,
 				shape: 'box',
 				size: [0.22, 0.035, 0.08],
 				mass: 0.12,
@@ -260,9 +242,8 @@ function biped(): unknown {
 				color: '#2f7f68'
 			}
 		);
-		const leg = (name: string, k: number, y: number, limit: number, torque: number) =>
+		const leg = (k: number, y: number, limit: number, torque: number) =>
 			hinge({
-				name: `${id}_${name}`,
 				parent: k === 0 ? 0 : thigh + k - 1,
 				child: thigh + k,
 				at: [-0.02, y, z],
@@ -275,16 +256,15 @@ function biped(): unknown {
 				damping: 1.2
 			});
 		joints.push(
-			leg('hip', 0, -0.05, 60, 9),
-			leg('knee', 1, -0.185, 70, 9),
-			leg('ankle', 2, -0.335, 50, 6.3)
+			leg(0, -0.05, 60, 9), // hip
+			leg(1, -0.185, 70, 9), // knee
+			leg(2, -0.335, 50, 6.3) // ankle
 		);
 	}
 	const tail = bodies.length;
 	const head = tail + 1;
 	bodies.push(
 		{
-			name: 'tail',
 			shape: 'capsule',
 			size: [0.032, 0.26],
 			mass: 0.15,
@@ -293,7 +273,6 @@ function biped(): unknown {
 			color: '#3fae8c'
 		},
 		{
-			name: 'head',
 			shape: 'sphere',
 			size: [0.085],
 			mass: 0.3,
@@ -303,7 +282,6 @@ function biped(): unknown {
 	);
 	joints.push(
 		hinge({
-			name: 'tail',
 			parent: 0,
 			child: tail,
 			at: [-0.13, -0.02, 0],
@@ -315,7 +293,7 @@ function biped(): unknown {
 			stiffness: 20,
 			damping: 0.5
 		}),
-		{ type: 'fixed', name: 'neck', parent: 0, child: head, at: [0.11, 0.09, 0] }
+		{ type: 'fixed', parent: 0, child: head, at: [0.11, 0.09, 0] }
 	);
 	return {
 		bodies,

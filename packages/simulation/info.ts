@@ -13,16 +13,14 @@ export function creatureInfo(challenge: Challenge) {
 	return {
 		bodies: c.bodies.map((b, i) => ({
 			index: i,
-			name: b.name,
 			shape: b.shape,
 			size: b.size,
 			mass: b.mass
 		})),
 		actuators: hinges.map((j, i) => ({
 			index: i,
-			name: j.name,
-			parent: c.bodies[j.parent].name,
-			child: c.bodies[j.child].name,
+			parent: j.parent,
+			child: j.child,
 			axis: j.axis,
 			min: round(j.min * DEG, 6),
 			max: round(j.max * DEG, 6),
@@ -32,19 +30,19 @@ export function creatureInfo(challenge: Challenge) {
 		sensors: {
 			a: s.a ? hinges.length : 0,
 			v: s.v ? hinges.length : 0,
-			c: s.c.map((i) => c.bodies[i].name),
+			c: s.c,
 			g: s.g,
 			w: s.w,
 			d: s.d,
 			r: s.r.map((r) => ({
-				body: c.bodies[r.body].name,
+				body: r.body,
 				from: r.from,
 				dir: r.dir,
 				range: r.range
 			})),
 			// Only when present: brains for older creatures must keep seeing the same object.
 			...(s.acc ? { acc: true } : {}),
-			...(s.load.length ? { load: s.load.map((i) => c.bodies[i].name) } : {})
+			...(s.load.length ? { load: s.load } : {})
 		},
 		brainHz: w.sim.brainHz,
 		dt: 1 / w.sim.brainHz,

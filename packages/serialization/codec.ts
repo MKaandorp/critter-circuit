@@ -46,7 +46,7 @@ export function base64UrlDecode(text: string): Uint8Array {
 		const v = c < 128 ? LOOKUP[c] : -1;
 		if (v < 0) {
 			throw new SegmentError(
-				`invalid character ${JSON.stringify(text[i])} at position ${i} (segments use unpadded Base64URL: A-Z a-z 0-9 - _)`
+				`invalid character at position ${i} (segments use unpadded Base64URL: A-Z a-z 0-9 - _)`
 			);
 		}
 		acc = (acc << 6) | v;

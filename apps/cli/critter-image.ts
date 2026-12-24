@@ -100,7 +100,7 @@ export function drawCritter(creature: CreatureDef, test: CritterTest): Buffer {
 				creature.bodies.flatMap((b, i) =>
 					j.moving.includes(i) === moving ? bodyQuads(b, poses[i], color) : []
 				);
-			const label = `${j.actuator} ${j.name.slice(0, 18)} ${end ? '+1' : '-1'}`;
+			const label = `joint ${j.actuator}: body ${j.moving[0]} ${end ? '+1' : '-1'}`;
 			return tile(label, WIDTH / 7, [part(false, RESTING), part(true, MOVING)], view, reach);
 		});
 	});

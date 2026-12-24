@@ -6,6 +6,7 @@ import { join } from 'node:path';
 import { creaturePreset, worldPreset } from '../../packages/challenges/index.ts';
 import {
 	encodeChallenge,
+	encodeSolution,
 	extractBrain,
 	sameChallenge
 } from '../../packages/serialization/index.ts';
@@ -36,7 +37,7 @@ describe('creature CLI', () => {
 		expect(j.objective.type).toBe('forward');
 		expect(j.actuators).toHaveLength(8);
 		expect(j.sensors.a).toHaveLength(8);
-		expect(j.creature.bodies[0].name).toBe('torso');
+		expect(j.actuators[1]).toMatchObject({ index: 1, parent: 1, child: 2 });
 		expect(j.limits.brainCompressedBytes).toBe(2048);
 		expect(j.simulation.physicsHz).toBe(120);
 	});
@@ -54,14 +55,52 @@ describe('creature CLI', () => {
 		const shared = run(['share', URL, brainPath]);
 		expect(shared.status).toBe(0);
 		const solution = shared.stdout.trim();
-		expect(solution.startsWith('https://example.com/#/1/')).toBe(true);
+		expect(solution.startsWith('https://example.com/#/2/')).toBe(true);
 		expect(sameChallenge(solution, URL)).toBe(true);
 		expect(extractBrain(solution)).toBe(BRAIN);
+		expect(run(['extract', solution, '--raw']).stdout).toBe(BRAIN);
 		const extracted = run(['extract', solution]);
-		expect(extracted.stdout).toBe(BRAIN);
+		expect(extracted.stderr).toContain('still scores the same');
 		const ev = run(['evaluate', solution, '--json']);
 		expect(JSON.parse(ev.stdout).status).toBe('ok');
 	});
+
+	it('keeps text from a link away from whoever reads the output', () => {
+		const texts = `// MARK comment
+			var MARK_name = 'MARK string';
+			function think(s) {
+				console.log('MARK log');
+				if (s.t > 1) throw new Error('MARK error');
+				return [0.5];
+			}`;
+		const solution = encodeSolution(challenge, texts, 'https://example.com/');
+		const commands = [
+			['inspect', solution],
+			['evaluate', solution],
+			['extract', solution],
+			['compare', solution, solution],
+			['size', solution],
+			['benchmark', solution, '--runs', '1'],
+			['critter', solution, '--definition'],
+			['course', solution, '--definition']
+		];
+		for (const command of commands)
+			for (const flags of [[], ['--json'], ['--telemetry']]) {
+				const r = run([...command, ...flags]);
+				expect(r.status, command[0]).toBe(0);
+				expect(r.stdout + r.stderr, command[0]).not.toContain('MARK');
+			}
+		expect(JSON.parse(run(['evaluate', solution, '--json']).stdout)).toMatchObject({
+			status: 'brain-fault',
+			error: { kind: 'runtime', message: expect.stringContaining('hidden') as string }
+		});
+		// Your own brain keeps its messages.
+		const own = join(dir, 'own.js');
+		writeFileSync(own, texts);
+		const r = run(['evaluate', URL, own]);
+		expect(r.stdout).toContain('MARK log');
+		expect(r.stdout).toContain('MARK error');
+	}, 60_000);
 
 	it('compiles TypeScript brains', () => {
 		const ts = join(dir, 'brain.ts');
@@ -107,7 +146,7 @@ describe('creature CLI', () => {
 		);
 		const list = JSON.parse(out) as { url: string }[];
 		expect(list).toHaveLength(12);
-		for (const x of list) expect(x.url).toMatch(/#\/1\/[\w-]+\/[\w-]+$/);
+		for (const x of list) expect(x.url).toMatch(/#\/2\/[\w-]+\/[\w-]+$/);
 	});
 
 	it('checks a course, draws it and returns its URL', () => {
@@ -120,7 +159,7 @@ describe('creature CLI', () => {
 		const j = JSON.parse(r.stdout);
 		expect(j.steps).toHaveLength(4);
 		expect(String(j.warnings)).toMatch(/open on the left/);
-		expect(j.url).toMatch(/^https:\/\/example\.com\/#\/1\//);
+		expect(j.url).toMatch(/^https:\/\/example\.com\/#\/2\//);
 		expect(readFileSync(image).subarray(1, 4).toString()).toBe('PNG');
 		expect(JSON.parse(run(['course', j.url, '--definition']).stdout)).toMatchObject({
 			obstacles: [steps]
@@ -145,7 +184,7 @@ describe('creature CLI', () => {
 		const big = check({ obstacles: random });
 		expect(big.status).toBe(1);
 		expect(big.stderr).toContain('over the 512-byte limit');
-		expect(big.stdout).not.toContain('#/1/');
+		expect(big.stdout).not.toContain('#/2/');
 	});
 
 	it('checks a critter, draws it and returns its URL', () => {

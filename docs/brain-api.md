@@ -119,13 +119,14 @@ and `t`, the simulated time of the failure.
 
 ## `init(creature)`
 
-`creature` describes the anatomy in brain-API terms:
+`creature` describes the anatomy in brain-API terms. `parent`, `child`, `body` and
+the entries of `c` and `load` are indices into `bodies`:
 
 ```js
 {
-  bodies: [{ index, name, shape, size, mass }, ...],
-  actuators: [{ index, name, parent, child, axis, min, max, maxTorque, maxSpeed }, ...], // min/max in radians
-  sensors: { a: 8, v: 8, c: ["fl_shin", ...], g: true, w: true, d: true, r: [{ body, from, dir, range }] },
+  bodies: [{ index, shape, size, mass }, ...],
+  actuators: [{ index, parent, child, axis, min, max, maxTorque, maxSpeed }, ...], // min/max in radians
+  sensors: { a: 8, v: 8, c: [2, 4, ...], g: true, w: true, d: true, r: [{ body, from, dir, range }] },
   brainHz: 30, dt: 0.0333, duration: 10,
   objective: { type: "forward", heading: 0 }
 }

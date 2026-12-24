@@ -10,12 +10,26 @@
 
 import { round } from '../shared/math.ts';
 
+/**
+ * `message` never repeats text from the input: definitions in links come from
+ * strangers, and AI agents read these messages. `quote` holds such text, for
+ * people who check a definition of their own.
+ */
 export class ValidationError extends Error {
 	readonly path: string;
-	constructor(path: string, message: string) {
+	readonly quote: string | undefined;
+	constructor(path: string, message: string, quote?: string) {
 		super(path ? `${path}: ${message}` : message);
 		this.name = 'ValidationError';
 		this.path = path;
+		this.quote = quote;
+	}
+
+	/** The message with the text it is about: only for a definition that someone wrote themselves. */
+	get detailed(): string {
+		return this.quote === undefined
+			? this.message
+			: `${this.message}: ${JSON.stringify(this.quote)}`;
 	}
 }
 
@@ -23,7 +37,6 @@ export type Spec =
 	| { k: 'num'; min: number; max: number; dp?: number }
 	| { k: 'int'; min: number; max: number }
 	| { k: 'bool' }
-	| { k: 'str'; max: number }
 	| { k: 'color' }
 	| { k: 'enum'; values: readonly string[] }
 	| { k: 'tuple'; items: Spec[] }
@@ -37,7 +50,6 @@ export type Field = [string, Spec, unknown?];
 export const num = (min: number, max: number, dp = 4): Spec => ({ k: 'num', min, max, dp });
 export const int = (min: number, max: number): Spec => ({ k: 'int', min, max });
 export const bool: Spec = { k: 'bool' };
-export const str = (max: number): Spec => ({ k: 'str', max });
 export const color: Spec = { k: 'color' };
 export const oneOf = (...values: string[]): Spec => ({ k: 'enum', values });
 export const tuple = (...items: Spec[]): Spec => ({ k: 'tuple', items });
@@ -71,10 +83,7 @@ function normalizeFields(
 	if (tag) known.add(tag);
 	for (const key of Object.keys(src)) {
 		if (!known.has(key)) {
-			throw new ValidationError(
-				path,
-				`unknown property "${key}" (allowed: ${[...known].join(', ')})`
-			);
+			throw new ValidationError(path, `unknown property (allowed: ${[...known].join(', ')})`, key);
 		}
 	}
 	const out: Record<string, unknown> = {};
@@ -110,7 +119,7 @@ export function normalize(spec: Spec, v: unknown, path = ''): unknown {
 			if (typeof v !== 'number' || !Number.isInteger(v)) {
 				throw new ValidationError(
 					path,
-					`expected an integer, got ${JSON.stringify(v) ?? typeName(v)}`
+					`expected an integer, got ${typeof v === 'number' ? v : typeName(v)}`
 				);
 			}
 			if (v < spec.min || v > spec.max) {
@@ -124,12 +133,6 @@ export function normalize(spec: Spec, v: unknown, path = ''): unknown {
 		case 'bool':
 			if (typeof v !== 'boolean')
 				throw new ValidationError(path, `expected a boolean, got ${typeName(v)}`);
-			return v;
-		case 'str':
-			if (typeof v !== 'string')
-				throw new ValidationError(path, `expected a string, got ${typeName(v)}`);
-			if (v.length > spec.max)
-				throw new ValidationError(path, `string longer than ${spec.max} characters`);
 			return v;
 		case 'color':
 			if (typeof v !== 'string' || !COLOR_RE.test(v.toLowerCase())) {
@@ -163,7 +166,7 @@ export function normalize(spec: Spec, v: unknown, path = ''): unknown {
 			return normalizeFields(spec.fields, v, path);
 		case 'union': {
 			const t = (v as Record<string, unknown> | null)?.[spec.tag];
-			if (typeof t !== 'string' || !(t in spec.variants)) {
+			if (typeof t !== 'string' || !Object.hasOwn(spec.variants, t)) {
 				throw new ValidationError(
 					path ? `${path}.${spec.tag}` : spec.tag,
 					`expected one of ${Object.keys(spec.variants)

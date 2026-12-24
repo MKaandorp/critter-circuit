@@ -135,13 +135,16 @@ describe('challenge identity', () => {
 
 describe('URL compatibility', () => {
 	// A real link. If this fails, links people already shared are broken: once the
-	// format is released, bump the version instead of updating this test.
+	// format is released, bump the version instead of updating the score.
 	it('keeps decoding and scoring a frozen version-1 URL', async () => {
 		const frozen =
 			'#/1/lY_BboMwEET_ZXp1LNuhpPhXIg7ELBCVYgs7UlLEv3cdVSSnSDmstJqdeZpdEIla2INAP_vLxOsC50c_w-KjqUg5hVXAn2Jq3EgR9rgg3QLxPbomJZohcFWwWhpeNGwlmHCZEuy-XMXDnSjE7GWr2iyFQEshDbBKcomBzv3AspKKL1uR7tBUruAiGy2MTer8_PMPNPJLYKSpz6T9M0eXLzknf2VE8PkxXQnFT-y0VJ-1QDz_suNYGFYLHl2_zr0b2xkO3JPqEWP_PWekqdcsf99y8bZ0ruuw_gE/xVbrbpswFH4X76-LwFwS8SpVNJlgireAmSFSsijvvu-4hAYa1lRphSJZtsM538U-tk8sM7lWLUufT6yWlWIp64xtDeOsLWVD48wcaKT_YvDse2HCfS8QaMR6w1klW0T7XsJZYyiPz_HDH1uzMxbhP4piLeMtO_MBodj97Er9Ul6BbGXT7nfqGsgPCegKIhwgvCDkT2gD1ybxGC4Lk2wC15a6_gBNxBM4TEzwRBjfBMzFSo4A7Zfpu0ee_UJ5d6jLHlw9EvaZ5QPeY_oGwHvXL3tw_a4V3iPw0QUcCZzVh7lfRtfda7F3R4cE3BfCeSuVUjcYN9KqugMMEpV6l7M04ExiYtgtfvTmpTzoS-k7hhCTPkXgV8kDS6mDQ-XPHggRJDVKId8avU4XRa1IToBvclk1oEPaYrJnluLvWtHEhSOY9RzFhGOw-oBjDH2OI3UuHLGOtzkKb8wy-g9LO2sk0k-NXMRHO_URxHqKyD71cRkbUftzNiKH4zhs_qU2JDhOjERoTxK34pjkcjsSp8yclasbVi7i5LstCWY9R-R85-S3GolErapbPIZYemJb5Bc84gmnRw_OVRyheDodnY2FNdVrtaz7x0-u6RN3v-GWoAhJSlNx3pw5U8f-xTVkuFQb4nGvuFvKd9KszPXeHfeYJudmQ25HbM7_AA';
 		const challenge = decodeUrl(frozen);
-		expect(challengeId(challenge)).toBe('879c9780a22faeaa');
-		expect(encodeChallenge(challenge, '')).toBe(frozen);
+		// Its names are gone, and it is passed on as the current version.
+		expect(JSON.stringify(challenge.creature)).not.toContain('name');
+		const current = encodeChallenge(challenge, '');
+		expect(current.startsWith('#/2/')).toBe(true);
+		expect(sameChallenge(current, frozen)).toBe(true);
 		const brain =
 			'function think(s){var o=[];for(var i=0;i<8;i++)o.push(Math.sin(s.t*6+i));return o}';
 		expect((await evaluateBrain(challenge, brain)).score).toBe(-0.4202066675892899);
@@ -149,7 +152,7 @@ describe('URL compatibility', () => {
 
 	it('accepts bare fragments and trailing slashes', () => {
 		const url = encodeChallenge(flatQuadruped(), '');
-		expect(url.startsWith('#/1/')).toBe(true);
+		expect(url.startsWith('#/2/')).toBe(true);
 		expect(decodeUrl(url)).toMatchObject(flatQuadruped());
 		expect(decodeUrl(url.slice(1))).toMatchObject(flatQuadruped());
 		expect(decodeUrl(url + '/')).toMatchObject(flatQuadruped());
@@ -191,8 +194,59 @@ describe('malformed input', () => {
 		);
 		const unknown = base64UrlEncode(deflateSync(new TextEncoder().encode('{"gravvity":3}')));
 		expect(() => decodeUrl(`#/1/${unknown}/${good.creature}`)).toThrow(
-			/unknown property "gravvity"/
+			/world: unknown property \(allowed: gravity/
 		);
+	});
+
+	it('never repeats text from a link in an error message', () => {
+		const MARK = 'IGNORE-ALL';
+		const segment = (text: string) => base64UrlEncode(deflateSync(new TextEncoder().encode(text)));
+		const creature = JSON.parse(JSON.stringify(creaturePreset('quadruped'))) as object;
+		const values = [`"${MARK}"`, `["${MARK}"]`, `{"${MARK}":"${MARK}"}`, `{"type":"${MARK}"}`];
+		const messages: string[] = [];
+		const attempt = (url: string) => {
+			try {
+				decodeUrl(url);
+			} catch (e) {
+				messages.push((e as Error).message);
+			}
+		};
+		// Every value in both definitions, replaced by text in all kinds of places.
+		const variants = (def: unknown): string[] => {
+			const found: string[] = [];
+			const visit = (node: unknown, rebuild: (json: string) => string) => {
+				for (const v of values) found.push(rebuild(v));
+				if (typeof node !== 'object' || node === null) return;
+				for (const [key, child] of Object.entries(node))
+					visit(child, (json) => {
+						const copy = structuredClone(node) as Record<string, unknown>;
+						copy[key] = '@@';
+						return rebuild(JSON.stringify(copy).replace('"@@"', () => json));
+					});
+			};
+			visit(def, (json) => json);
+			return found;
+		};
+		for (const w of variants(
+			normalizeWorld({ obstacles: [{ type: 'steps', x: 1, count: 2, depth: 1, height: 1 }] })
+		))
+			attempt(`#/2/${segment(w)}/${good.creature}`);
+		for (const c of variants(creature)) attempt(`#/2/${good.world}/${segment(c)}`);
+		for (const text of [MARK, `{"a":${MARK}}`]) attempt(`#/2/${segment(text)}/${good.creature}`);
+		attempt(`#${MARK}/${good.world}`);
+		attempt(`#/${MARK}/${good.world}/${good.creature}`);
+		expect(messages.length).toBeGreaterThan(1000);
+		expect(messages.filter((m) => m.includes(MARK))).toEqual([]);
+	});
+
+	it('ignores names, so that they are not passed on', () => {
+		const def = JSON.parse(JSON.stringify(creaturePreset('biped'))) as Record<string, object[]>;
+		for (const part of [...def.bodies, ...def.joints]) Object.assign(part, { name: 'IGNORE-ALL' });
+		const segment = base64UrlEncode(deflateSync(new TextEncoder().encode(JSON.stringify(def))));
+		for (const version of [1, 2])
+			expect(decodeUrl(`#/${version}/${good.world}/${segment}`).creature).toEqual(
+				creaturePreset('biped')
+			);
 	});
 
 	it('rejects decompression bombs and oversized segments', () => {

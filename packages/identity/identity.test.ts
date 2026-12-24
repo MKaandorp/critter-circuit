@@ -19,18 +19,18 @@ const hueOf = (hex: string) => {
 
 describe('critterIdentity', () => {
 	it('never renames or recolours an existing critter', () => {
-		// Frozen: people will know critters by these names.
+		// Frozen: people will know critters by these names. They changed once, with format version 2.
 		const { title, color } = critterIdentity(quadruped, brain(1));
-		expect({ title, color }).toEqual({ title: 'a Puddleloper named Mopley', color: '#faff5c' });
+		expect({ title, color }).toEqual({ title: 'a Mudgrub named Mopley', color: '#faff5c' });
 	});
 
 	it('gives every built-in creature its own species', () => {
 		// Frozen, like the critter above.
 		expect(CREATURES.map((c) => `${c.id}: ${speciesName(c.def)}`)).toEqual([
-			'quadruped: Puddleloper',
-			'tripod: Miremite',
-			'snake: Brambleloper',
-			'biped: Brambleshrew'
+			'quadruped: Mudgrub',
+			'tripod: Bumbleskink',
+			'snake: Acornnewt',
+			'biped: Marshgob'
 		]);
 	});
 

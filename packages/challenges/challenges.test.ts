@@ -69,9 +69,9 @@ describe('creature validation', () => {
 
 	it('enforces resource limits', () => {
 		reject((c) => {
-			for (let i = 0; i < 30; i++) c.bodies.push({ ...c.bodies[1], name: `extra${i}` });
+			for (let i = 0; i < 30; i++) c.bodies.push({ ...c.bodies[1] });
 		}, /at most 24 entries/);
-		reject((c) => (c.unknown = 1), /unknown property "unknown"/);
+		reject((c) => (c.unknown = 1), /unknown property/);
 	});
 
 	it('validates sensors and eyes', () => {

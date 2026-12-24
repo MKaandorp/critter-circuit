@@ -46,7 +46,6 @@ describe('creature critter', () => {
 		const tall = normalizeCreature({
 			bodies: [
 				{
-					name: 'pole',
 					shape: 'box',
 					size: [0.1, 1, 0.1],
 					mass: 1,
@@ -66,25 +65,24 @@ describe('creature critter', () => {
 		const hinge = { torque: 4, speed: 10, stiffness: 20, damping: 0.5, min: -80, max: 80 };
 		const c = normalizeCreature({
 			bodies: [
-				{ name: 'base', shape: 'box', size: [0.6, 0.1, 0.3], mass: 2, pos: [0, 0, 0] },
-				{ name: 'arm', shape: 'box', size: [0.04, 0.3, 0.04], mass: 0.1, pos: [0, 0.2, 0] },
-				{ name: 'post', shape: 'box', size: [0.05, 0.3, 0.2], mass: 0.3, pos: [0.1, 0.2, 0] }
+				{ shape: 'box', size: [0.6, 0.1, 0.3], mass: 2, pos: [0, 0, 0] },
+				{ shape: 'box', size: [0.04, 0.3, 0.04], mass: 0.1, pos: [0, 0.2, 0] },
+				{ shape: 'box', size: [0.05, 0.3, 0.2], mass: 0.3, pos: [0.1, 0.2, 0] }
 			],
 			joints: [
 				{
 					type: 'hinge',
-					name: 'swing',
 					parent: 0,
 					child: 1,
 					at: [0, 0.05, 0],
 					axis: [0, 0, 1],
 					...hinge
 				},
-				{ type: 'fixed', name: 'glue', parent: 0, child: 2, at: [0.1, 0.05, 0] }
+				{ type: 'fixed', parent: 0, child: 2, at: [0.1, 0.05, 0] }
 			]
 		});
 		const r = await report(c);
-		expect(r.warnings.join()).toMatch(/"swing" was asked for/);
+		expect(r.warnings.join()).toMatch(/actuator 0 \(body 0 -> body 1\) was asked for/);
 		expect(r.joints[0].reached[0]).toBeGreaterThan(-40);
 	});
 

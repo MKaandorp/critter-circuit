@@ -6,7 +6,7 @@
  * those in a way that alters results requires a new version number.
  */
 
-export const FORMAT_VERSION = 1;
+export const FORMAT_VERSION = 2;
 export const PHYSICS_ENGINE = '@dimforge/rapier3d-deterministic-compat@0.21.0';
 export const SANDBOX_ENGINE = 'quickjs-emscripten@0.32.0 (release-sync)';
 

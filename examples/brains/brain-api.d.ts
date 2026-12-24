@@ -29,9 +29,9 @@ export interface BrainState {
 
 export interface ActuatorInfo {
 	index: number;
-	name: string;
-	parent: string;
-	child: string;
+	/** Indices of the connected bodies. */
+	parent: number;
+	child: number;
 	axis: Vec3;
 	/** Joint limits in radians. Command -1 maps to min, +1 to max. */
 	min: number;
@@ -43,7 +43,6 @@ export interface ActuatorInfo {
 export interface CreatureInfo {
 	bodies: {
 		index: number;
-		name: string;
 		shape: 'box' | 'sphere' | 'capsule';
 		size: number[];
 		mass: number;
@@ -52,14 +51,15 @@ export interface CreatureInfo {
 	sensors: {
 		a: number;
 		v: number;
-		c: string[];
+		/** Body indices. */
+		c: number[];
 		g: boolean;
 		w: boolean;
 		d: boolean;
-		r: { body: string; from: Vec3; dir: Vec3; range: number }[];
+		r: { body: number; from: Vec3; dir: Vec3; range: number }[];
 		/** Present only if the creature has these sensors. */
 		acc?: boolean;
-		load?: string[];
+		load?: number[];
 	};
 	brainHz: number;
 	dt: number;

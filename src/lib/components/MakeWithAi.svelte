@@ -24,7 +24,7 @@
 				'An icy downhill slide that ends in rough rocks',
 				'An easy course for beginners that gets harder every two metres'
 			],
-			hint: 'It is made for the critter you have open now. Its name follows from what is on it, so you cannot choose that.'
+			hint: 'It is made for the critter you have open now. You cannot choose its name.'
 		},
 		critter: {
 			intro: 'Describe the critter you want.',
@@ -33,7 +33,7 @@
 				'A crab with six legs that walks sideways and has two big claws',
 				'A small frog with strong back legs that is built for jumping'
 			],
-			hint: 'It starts on the course you have open now. Its name and main colour follow from its body and brain, so you cannot choose those.'
+			hint: 'It starts on the course you have open now. You cannot choose its name or main colour.'
 		},
 		brain: {
 			intro: 'Your AI teaches this critter to get as far as it can on this course.',
@@ -60,6 +60,16 @@
 	<button class="copy" onclick={() => oncopy(prompt)} data-testid="copy-prompt">Copy prompt</button>
 	<p class="hint">
 		Give it to an assistant that can run code, such as Claude Code or Codex. {current.hint}
+	</p>
+	<p class="hint" data-testid="safety">
+		<strong>Stay safe:</strong> your AI will run our
+		<a
+			href="https://github.com/MKaandorp/critter-circuit"
+			target="_blank"
+			rel="external noreferrer"
+		>
+			open-source simulator
+		</a>. Keep it away from private files, accounts and other people's brains.
 	</p>
 	<details>
 		<summary>Show the prompt</summary>
@@ -166,5 +176,8 @@
 	.hint {
 		opacity: 0.7;
 		font-size: 12px;
+	}
+	.hint a {
+		color: inherit;
 	}
 </style>

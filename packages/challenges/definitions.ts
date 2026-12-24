@@ -5,7 +5,7 @@
 
 import { LIMITS } from '../shared/limits.ts';
 import { qeulerDeg, qrotInv, vlen, vsub, type Vec3 } from '../shared/math.ts';
-import type { BodyDef, CreatureDef, WorldDef } from './types.ts';
+import type { BodyDef, CreatureDef, JointDef, WorldDef } from './types.ts';
 import {
 	ValidationError,
 	bool,
@@ -17,7 +17,6 @@ import {
 	num,
 	obj,
 	oneOf,
-	str,
 	tuple,
 	union,
 	type Field,
@@ -159,7 +158,6 @@ export const creatureSpec: Spec = obj([
 		'bodies',
 		list(
 			obj([
-				['name', str(24)],
 				['shape', oneOf('box', 'sphere', 'capsule')],
 				['size', list(size, 3, 1)],
 				['mass', num(L.minMass, L.maxMass)],
@@ -178,7 +176,6 @@ export const creatureSpec: Spec = obj([
 		list(
 			union('type', {
 				hinge: [
-					['name', str(24)],
 					['parent', int(0, L.maxBodies - 1)],
 					['child', int(0, L.maxBodies - 1)],
 					['at', vec3],
@@ -191,7 +188,6 @@ export const creatureSpec: Spec = obj([
 					['damping', num(0, L.maxDamping, 3)]
 				] satisfies Field[],
 				fixed: [
-					['name', str(24)],
 					['parent', int(0, L.maxBodies - 1)],
 					['child', int(0, L.maxBodies - 1)],
 					['at', vec3]
@@ -270,10 +266,33 @@ export function pointShapeDistance(b: BodyDef, p: Vec3): number {
 /** Maximum distance a joint anchor may lie outside each connected body (metres). */
 export const ANCHOR_TOLERANCE = 0.03;
 
+/** Creatures contain no text by their author, so bodies are known by their index. */
+export const bodyLabel = (index: number) => `body ${index}`;
+
+/** As in "body 0 -> body 3". */
+export const jointLabel = (j: Pick<JointDef, 'parent' | 'child'>) =>
+	`${bodyLabel(j.parent)} -> ${bodyLabel(j.child)}`;
+
+/** Version 1 had names for bodies and joints. They are ignored: see "Text" in docs/challenge-format.md. */
+function withoutNames(input: unknown): unknown {
+	if (typeof input !== 'object' || input === null || Array.isArray(input)) return input;
+	const creature: Record<string, unknown> = { ...input };
+	for (const key of ['bodies', 'joints']) {
+		const parts = creature[key];
+		if (!Array.isArray(parts)) continue;
+		creature[key] = parts.map((part: unknown) => {
+			if (typeof part !== 'object' || part === null || Array.isArray(part)) return part;
+			const rest: Record<string, unknown> = { ...part };
+			delete rest.name;
+			return rest;
+		});
+	}
+	return creature;
+}
+
 export function normalizeCreature(input: unknown): CreatureDef {
-	const c = normalize(creatureSpec, input, 'creature') as CreatureDef;
+	const c = normalize(creatureSpec, withoutNames(input), 'creature') as CreatureDef;
 	const n = c.bodies.length;
-	const names = new Set<string>();
 	c.bodies.forEach((b, i) => {
 		const p = `creature.bodies[${i}]`;
 		if (b.size.length !== sizeArity(b)) {
@@ -284,9 +303,6 @@ export function normalizeCreature(input: unknown): CreatureDef {
 				}`
 			);
 		}
-		if (names.has(b.name))
-			throw new ValidationError(`${p}.name`, `duplicate body name "${b.name}"`);
-		names.add(b.name);
 	});
 
 	const parentOf = new Array<number>(n).fill(-1);
@@ -317,7 +333,7 @@ export function normalizeCreature(input: unknown): CreatureDef {
 			if (d > ANCHOR_TOLERANCE) {
 				throw new ValidationError(
 					`${p}.at`,
-					`anchor is ${d.toFixed(3)} m away from ${which} body "${b.name}" (max ${ANCHOR_TOLERANCE} m)`
+					`anchor is ${d.toFixed(3)} m away from the ${which}, ${bodyLabel(j[which])} (max ${ANCHOR_TOLERANCE} m)`
 				);
 			}
 		}
@@ -331,7 +347,7 @@ export function normalizeCreature(input: unknown): CreatureDef {
 			if (k === -1)
 				throw new ValidationError(
 					`creature.bodies[${i}]`,
-					`body "${c.bodies[i].name}" is not connected to the root body`
+					`${bodyLabel(i)} is not connected to the root body`
 				);
 			if (++guard > n) throw new ValidationError('creature.joints', 'joints contain a cycle');
 		}

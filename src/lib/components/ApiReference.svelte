@@ -1,6 +1,11 @@
 <script lang="ts">
 	import { speciesName } from '../../../packages/identity/index.ts';
-	import type { CreatureDef, WorldDef } from '../../../packages/challenges/index.ts';
+	import {
+		bodyLabel,
+		jointLabel,
+		type CreatureDef,
+		type WorldDef
+	} from '../../../packages/challenges/index.ts';
 
 	let { creature, world }: { creature: CreatureDef; world: WorldDef } = $props();
 	const hinges = $derived(creature.joints.filter((j) => j.type === 'hinge'));
@@ -35,7 +40,7 @@ function think(s) &#123; return [/* {hinges.length} numbers in [-1, 1] */]; &#12
 		{#if s.v}<tr><td><code>v[i]</code></td><td>joint angular velocities (rad/s)</td></tr>{/if}
 		{#if s.c.length}<tr>
 				<td><code>c[k]</code></td><td>
-					contact 0/1: {s.c.map((i) => creature.bodies[i].name).join(', ')}
+					contact 0/1: {s.c.map(bodyLabel).join(', ')}
 				</td>
 			</tr>{/if}
 		{#if s.g}<tr>
@@ -45,9 +50,7 @@ function think(s) &#123; return [/* {hinges.length} numbers in [-1, 1] */]; &#12
 		{#if s.d}<tr><td><code>d</code></td><td>objective direction in body frame</td></tr>{/if}
 		{#if s.r.length}<tr>
 				<td><code>r[k]</code></td><td>
-					distance sensors (m): {s.r
-						.map((r) => `${creature.bodies[r.body].name} ≤${r.range} m`)
-						.join(', ')}
+					distance sensors (m): {s.r.map((r) => `${bodyLabel(r.body)} ≤${r.range} m`).join(', ')}
 				</td>
 			</tr>{/if}
 		{#if s.acc}<tr>
@@ -57,7 +60,7 @@ function think(s) &#123; return [/* {hinges.length} numbers in [-1, 1] */]; &#12
 			</tr>{/if}
 		{#if s.load.length}<tr>
 				<td><code>load[k]</code></td><td>
-					force on limb (N): {s.load.map((i) => creature.bodies[i].name).join(', ')}
+					force on limb (N): {s.load.map(bodyLabel).join(', ')}
 				</td>
 			</tr>{/if}
 	</tbody>
@@ -67,9 +70,11 @@ function think(s) &#123; return [/* {hinges.length} numbers in [-1, 1] */]; &#12
 <table>
 	<thead><tr><th>#</th><th>joint</th><th>range °</th><th>torque</th></tr></thead>
 	<tbody>
-		{#each hinges as j, i (j.name)}
+		{#each hinges as j, i (i)}
 			{#if j.type === 'hinge'}
-				<tr><td>{i}</td><td>{j.name}</td><td>{j.min} … {j.max}</td><td>{j.torque} N·m</td></tr>
+				<tr>
+					<td>{i}</td><td>{jointLabel(j)}</td><td>{j.min} … {j.max}</td><td>{j.torque} N·m</td>
+				</tr>
 			{/if}
 		{/each}
 	</tbody>

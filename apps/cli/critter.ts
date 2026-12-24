@@ -5,6 +5,8 @@
  */
 import {
 	bodyHalfExtents,
+	bodyLabel,
+	jointLabel,
 	normalizeWorld,
 	pointShapeDistance,
 	type CreatureDef
@@ -34,7 +36,8 @@ const GAIT_SECONDS = 5;
 
 export interface JointTest {
 	actuator: number;
-	name: string;
+	/** The bodies it connects. */
+	joint: string;
 	/** Angles asked for and reached at command -1 and +1, in degrees. */
 	range: [number, number];
 	reached: [number, number];
@@ -161,7 +164,7 @@ export async function testCritter(original: CreatureDef): Promise<CritterTest> {
 		const [from, to] = poses.map((p) => vadd(p[tip.body].pos, qrot(p[tip.body].rot, tip.local)));
 		return {
 			actuator: i,
-			name: j.name,
+			joint: jointLabel(j),
 			range: [j.min, j.max],
 			reached: [round(t.angles[before][i] / DEG, 0), round(t.angles.at(-1)![i] / DEG, 0)],
 			motion: describeMotion(qrotInv(root.rot, vsub(to, from))),
@@ -219,25 +222,24 @@ function measure(creature: CreatureDef) {
 /** Bodies without a counterpart of the same size and mass on the other side. */
 function unpaired(creature: CreatureDef): string[] {
 	const near = (a: number, b: number) => Math.abs(a - b) < 0.002;
-	return creature.bodies
-		.filter(
-			(a) =>
-				!creature.bodies.some(
-					(b) =>
-						a.shape === b.shape &&
-						near(a.mass, b.mass) &&
-						a.size.every((x, i) => near(x, b.size[i])) &&
-						near(a.pos[0], b.pos[0]) &&
-						near(a.pos[1], b.pos[1]) &&
-						near(a.pos[2], -b.pos[2])
-				)
+	return creature.bodies.flatMap((a, index) =>
+		creature.bodies.some(
+			(b) =>
+				a.shape === b.shape &&
+				near(a.mass, b.mass) &&
+				a.size.every((x, i) => near(x, b.size[i])) &&
+				near(a.pos[0], b.pos[0]) &&
+				near(a.pos[1], b.pos[1]) &&
+				near(a.pos[2], -b.pos[2])
 		)
-		.map((b) => b.name);
+			? []
+			: bodyLabel(index)
+	);
 }
 
 export function describeCritter(creature: CreatureDef, test: CritterTest) {
 	const s = creature.sensors;
-	const names = (bodies: number[]) => bodies.map((i) => creature.bodies[i].name).join(', ');
+	const names = (bodies: number[]) => bodies.map(bodyLabel).join(', ');
 	const senses = [
 		s.a && 'joint angles (a)',
 		s.v && 'joint speeds (v)',
@@ -268,9 +270,9 @@ export function describeCritter(creature: CreatureDef, test: CritterTest) {
 			sink: test.stand.sink,
 			drift: test.stand.drift
 		},
-		joints: test.joints.map(({ actuator, name, range, reached, motion }) => ({
+		joints: test.joints.map(({ actuator, joint, range, reached, motion }) => ({
 			actuator,
-			name,
+			joint,
 			range,
 			reached,
 			motion
@@ -298,18 +300,20 @@ function findProblems(
 	stand.sag.forEach((degrees, i) => {
 		if (degrees > 10)
 			problems.push(
-				`joint "${joints[i].name}" sags ${degrees} degrees under the creature's own weight: raise its stiffness or torque, or make the creature lighter.`
+				`actuator ${i} (${joints[i].joint}) sags ${degrees} degrees under the creature's own weight: raise its stiffness or torque, or make the creature lighter.`
 			);
 	});
 	for (const j of joints) {
 		if (j.range[1] - j.range[0] < 5) {
-			problems.push(`joint "${j.name}" can hardly move: its range is ${j.range.join(' to ')}.`);
+			problems.push(
+				`actuator ${j.actuator} (${j.joint}) can hardly move: its range is ${j.range.join(' to ')}.`
+			);
 			continue;
 		}
 		const missed = j.range.filter((limit, i) => Math.abs(limit - j.reached[i]) > 8);
 		if (missed.length)
 			problems.push(
-				`joint "${j.name}" was asked for ${j.range.join(' and ')} degrees but reached ${j.reached.join(' and ')}: the body is probably in the way, or the joint is too weak or slow.`
+				`actuator ${j.actuator} (${j.joint}) was asked for ${j.range.join(' and ')} degrees but reached ${j.reached.join(' and ')}: the body is probably in the way, or the joint is too weak or slow.`
 			);
 	}
 	if (!joints.length) problems.push('it has no hinge joints, so a brain cannot move it.');
@@ -348,7 +352,7 @@ export function formatCritter(r: ReturnType<typeof describeCritter>): string {
 		'joints        limits and reached angles in degrees; motion of the limb from command -1 to +1',
 		...r.joints.map(
 			(j) =>
-				`  ${String(j.actuator).padStart(2)} ${j.name.padEnd(16)} ${j.range.join(' to ').padEnd(12)} reached ${j.reached.join(' to ').padEnd(12)} ${j.motion}`
+				`  ${String(j.actuator).padStart(2)} ${j.joint.padEnd(18)} ${j.range.join(' to ').padEnd(12)} reached ${j.reached.join(' to ').padEnd(12)} ${j.motion}`
 		),
 		'',
 		...(r.warnings.length

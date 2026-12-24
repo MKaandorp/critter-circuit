@@ -13,6 +13,7 @@ import type {
 } from '@dimforge/rapier3d-deterministic-compat';
 import {
 	ValidationError,
+	bodyLabel,
 	buildStaticBoxes,
 	forwardUnit,
 	type BodyDef,
@@ -226,7 +227,7 @@ export function buildWorld(R: Rapier, challenge: Challenge): BuiltWorld {
 				if (hit && hit.distance < -SPAWN_OVERLAP_TOLERANCE) {
 					throw new ValidationError(
 						'creature.bodies',
-						`bodies "${cd.bodies[i].name}" and "${cd.bodies[k].name}" overlap by ${(-hit.distance).toFixed(3)} m at spawn but are not directly jointed`
+						`${bodyLabel(i)} and ${bodyLabel(k)} overlap by ${(-hit.distance).toFixed(3)} m at spawn but are not directly jointed`
 					);
 				}
 			}
@@ -238,7 +239,7 @@ export function buildWorld(R: Rapier, challenge: Challenge): BuiltWorld {
 				if (hit && hit.distance < -SPAWN_OVERLAP_TOLERANCE) {
 					throw new ValidationError(
 						'world.start',
-						`creature body "${cd.bodies[i].name}" spawns inside the environment; move the start point`
+						`${bodyLabel(i)} of the creature spawns inside the environment; move the start point`
 					);
 				}
 			}

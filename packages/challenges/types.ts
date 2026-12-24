@@ -90,7 +90,7 @@ export type ObstacleDef =
 	  };
 
 export interface ObjectiveDef {
-	/** Only 'forward' is implemented in format version 1. */
+	/** Only 'forward' is implemented. */
 	type: 'forward';
 	/** Heading of the forward direction in degrees around +Y (0 = +X, 90 = -Z). */
 	heading: number;
@@ -114,7 +114,6 @@ export interface WorldDef {
 export type Shape = 'box' | 'sphere' | 'capsule';
 
 export interface BodyDef {
-	name: string;
 	shape: Shape;
 	/**
 	 * box: [x, y, z] full edge lengths
@@ -134,7 +133,6 @@ export interface BodyDef {
 
 export interface HingeJointDef {
 	type: 'hinge';
-	name: string;
 	parent: number;
 	child: number;
 	/** Joint anchor in the creature frame (shared attachment point). */
@@ -156,7 +154,6 @@ export interface HingeJointDef {
 
 export interface FixedJointDef {
 	type: 'fixed';
-	name: string;
 	parent: number;
 	child: number;
 	at: Vec3;

@@ -151,6 +151,8 @@ Brains and challenge definitions come from untrusted URLs.
   (32 MiB), stack (128 KiB), deterministic CPU budgets, wall-clock watchdog,
   duration ≤ 30 s, body/joint/obstacle counts, decompressed segment sizes
   (streaming inflate with a hard cap against decompression bombs).
+- AI agents read what the CLI prints, so links can't carry text to them: see
+  "Text" in [challenge-format.md](challenge-format.md).
 - Definitions are fully validated (strict schema, no unknown properties)
   before any physics object is created.
 

@@ -5,7 +5,12 @@ import {
 	SANDBOX_ENGINE
 } from '../../packages/shared/limits.ts';
 import { DEG, round } from '../../packages/shared/math.ts';
-import { buildStaticBoxes, type Challenge } from '../../packages/challenges/index.ts';
+import {
+	bodyLabel,
+	buildStaticBoxes,
+	jointLabel,
+	type Challenge
+} from '../../packages/challenges/index.ts';
 import { challengeId, type UrlSizeReport } from '../../packages/serialization/index.ts';
 import { courseName, speciesName } from '../../packages/identity/index.ts';
 import { creatureInfo } from '../../packages/simulation/info.ts';
@@ -16,10 +21,11 @@ export function inspectChallenge(challenge: Challenge, sizes: UrlSizeReport) {
 	const hinges = c.joints.filter((j) => j.type === 'hinge');
 	const boxes = buildStaticBoxes(w);
 	const sensorOrder: Record<string, string[]> = {};
-	if (c.sensors.a) sensorOrder.a = hinges.map((j) => `${j.name} angle (rad)`);
-	if (c.sensors.v) sensorOrder.v = hinges.map((j) => `${j.name} angular velocity (rad/s)`);
+	if (c.sensors.a) sensorOrder.a = hinges.map((j) => `angle of joint ${jointLabel(j)} (rad)`);
+	if (c.sensors.v)
+		sensorOrder.v = hinges.map((j) => `angular velocity of joint ${jointLabel(j)} (rad/s)`);
 	if (c.sensors.c.length)
-		sensorOrder.c = c.sensors.c.map((i) => `${c.bodies[i].name} touching environment (0 or 1)`);
+		sensorOrder.c = c.sensors.c.map((i) => `${bodyLabel(i)} touching environment (0 or 1)`);
 	if (c.sensors.g)
 		sensorOrder.g = ['gravity direction x', 'y', 'z (unit vector, root-local frame)'];
 	if (c.sensors.w) sensorOrder.w = ['root angular velocity x', 'y', 'z (rad/s, root-local frame)'];
@@ -28,7 +34,7 @@ export function inspectChallenge(challenge: Challenge, sizes: UrlSizeReport) {
 	if (c.sensors.r.length) {
 		sensorOrder.r = c.sensors.r.map(
 			(r) =>
-				`distance from ${c.bodies[r.body].name} along local [${r.dir.join(', ')}] (m, max ${r.range})`
+				`distance from ${bodyLabel(r.body)} along local [${r.dir.join(', ')}] (m, max ${r.range})`
 		);
 	}
 	if (c.sensors.acc)
@@ -39,7 +45,7 @@ export function inspectChallenge(challenge: Challenge, sizes: UrlSizeReport) {
 		];
 	if (c.sensors.load.length)
 		sensorOrder.load = c.sensors.load.map(
-			(i) => `force on ${c.bodies[i].name} from the environment (N, mean since the last think)`
+			(i) => `force on ${bodyLabel(i)} from the environment (N, mean since the last think)`
 		);
 	return {
 		challengeId: challengeId(challenge),
@@ -78,7 +84,6 @@ export function inspectChallenge(challenge: Challenge, sizes: UrlSizeReport) {
 			totalMass: round(c.bodies.reduce((a, b) => a + b.mass, 0)),
 			bodies: c.bodies.map((b, i) => ({
 				index: i,
-				name: b.name,
 				shape: b.shape,
 				size: b.size,
 				sizeMeaning:
@@ -95,10 +100,9 @@ export function inspectChallenge(challenge: Challenge, sizes: UrlSizeReport) {
 			})),
 			joints: c.joints.map((j) => {
 				const base = {
-					name: j.name,
 					type: j.type,
-					parent: c.bodies[j.parent].name,
-					child: c.bodies[j.child].name,
+					parent: j.parent,
+					child: j.child,
 					anchor: j.at
 				};
 				if (j.type === 'fixed') return base;
@@ -117,7 +121,8 @@ export function inspectChallenge(challenge: Challenge, sizes: UrlSizeReport) {
 		},
 		actuators: info.actuators.map((a) => ({
 			index: a.index,
-			name: a.name,
+			parent: a.parent,
+			child: a.child,
 			command: `-1 -> ${a.min} rad, 0 -> ${round((a.min + a.max) / 2, 6)} rad, +1 -> ${a.max} rad`
 		})),
 		sensors: sensorOrder,
@@ -178,24 +183,24 @@ export function formatInspect(r: ReturnType<typeof inspectChallenge>): string {
 	);
 	for (const b of r.creature.bodies) {
 		L.push(
-			`  [${b.index}] ${b.name.padEnd(12)} ${b.shape.padEnd(8)} size ${JSON.stringify(b.size)} (${b.sizeMeaning}), ${b.mass} kg, pos ${JSON.stringify(b.position)}`
+			`  [${b.index}] ${b.shape.padEnd(8)} size ${JSON.stringify(b.size)} (${b.sizeMeaning}), ${b.mass} kg, pos ${JSON.stringify(b.position)}`
 		);
 	}
 	L.push('');
 	L.push('JOINTS');
 	for (const j of r.creature.joints) {
 		if (j.type === 'fixed') {
-			L.push(`  ${j.name}: fixed ${j.parent} -> ${j.child}`);
+			L.push(`  fixed ${jointLabel(j)}`);
 			continue;
 		}
 		const h = j as Extract<typeof j, { actuatorIndex: number }>;
 		L.push(
-			`  #${h.actuatorIndex} ${h.name.padEnd(10)} hinge ${h.parent} -> ${h.child}, axis ${JSON.stringify(h.axis)}, range [${h.minAngle.degrees}, ${h.maxAngle.degrees}] deg, ${h.maxTorqueNm} N*m max, ${h.maxSpeedRadPerSec} rad/s, servo k=${h.stiffnessNmPerRad} d=${h.dampingNmsPerRad}`
+			`  #${h.actuatorIndex} hinge ${jointLabel(h)}, at ${JSON.stringify(h.anchor)}, axis ${JSON.stringify(h.axis)}, range [${h.minAngle.degrees}, ${h.maxAngle.degrees}] deg, ${h.maxTorqueNm} N*m max, ${h.maxSpeedRadPerSec} rad/s, servo k=${h.stiffnessNmPerRad} d=${h.dampingNmsPerRad}`
 		);
 	}
 	L.push('');
 	L.push('ACTUATORS (order of the array returned by think)');
-	for (const a of r.actuators) L.push(`  [${a.index}] ${a.name}: ${a.command}`);
+	for (const a of r.actuators) L.push(`  [${a.index}] joint ${jointLabel(a)}: ${a.command}`);
 	L.push('');
 	L.push('SENSORS (fields of the state passed to think)');
 	L.push(`  t: ${r.brainApi.state.t}`);

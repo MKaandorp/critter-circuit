@@ -4,6 +4,7 @@
  * from either of those or from a complete link.
  */
 import {
+	ValidationError,
 	compactCreature,
 	compactWorld,
 	normalizeCreature,
@@ -90,7 +91,8 @@ export const isEncoded = (text: string) => looksLikeLink(text.trim()) || looksLi
 
 /** Players see "bodies[0].size", not the internal name of the definition. */
 function explain(e: unknown): Error {
-	const message = e instanceof Error ? e.message : String(e);
+	const message =
+		e instanceof ValidationError ? e.detailed : e instanceof Error ? e.message : String(e);
 	return new Error(message.replace(/^(world|creature)(\.|: )/, ''));
 }
 
