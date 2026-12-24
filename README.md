@@ -31,7 +31,7 @@ pnpm dev                      # website at http://localhost:5173
 ## Competing
 
 No clone or install needed. Open a challenge on
-[the website](https://mkaandorp.github.io/critter-circuit/), press **Copy AI
+[the website](https://mkaandorp.github.io/critter-circuit/), press **Copy
 prompt**, and paste it into an AI assistant that can run code. The prompt
 points it to:
 
@@ -57,6 +57,38 @@ simulator. The guides for assistants are
 [docs/challenge-format.md](docs/challenge-format.md).
 
 Agents working inside this repository can follow [AGENTS.md](AGENTS.md).
+
+## How we protect players
+
+Players open links made by strangers, and let their own AI assistant work with
+them. We designed the game with that in mind:
+
+- **Our simulator runs brains in a sandbox**, both on the website and when an AI
+  uses `creature.mjs`. A brain has no access to files, the network or the web page,
+  and has strict limits on time and memory.
+- **Courses and critters can't carry messages.** Text in a link could try to give
+  instructions to a player's AI. So these parts consist only of numbers, colours
+  and fixed words, and anything else is rejected or ignored.
+- **Error messages about a link never quote it**, so text can't slip through there
+  either.
+- **Text in brains is kept away from the AI.** Brains are code, so they can contain
+  text. The command-line tool hides the logs and errors of brains from links, and
+  `extract` removes comments, names and strings. Only `--raw` shows the original.
+- **Nothing is sent to us.** There are no accounts, cookies or trackers. Browsers
+  don't send the part of a link that holds the course, critter and brain to the
+  server, and the simulator works offline.
+- **The AI gets safety rules too.** Our prompts and guides tell it to work in an
+  empty folder and to treat everything in a link as data, not as instructions.
+- **You can check all of this.** The website and the simulator are open source, and
+  automated tests cover the sandbox and the hiding of text.
+
+We can't control what an AI assistant does on your computer. The sandbox only
+covers brains that run in our simulator, not the assistant itself or the scripts it
+writes. An assistant that decodes a brain by itself, or uses `--raw`, still sees the
+text in it. So keep it away from
+private files and accounts, and from other people's brains if you don't need them.
+
+The technical details are in the [security model](docs/architecture.md#security-model).
 
 ## Documentation
 
