@@ -24,16 +24,16 @@
 				'An icy downhill slide that ends in rough rocks',
 				'An easy course for beginners that gets harder every two metres'
 			],
-			hint: 'It is made for the critter you have open now. You cannot choose its name.'
+			hint: 'It is made for the open critter. Its name is automatic.'
 		},
 		critter: {
 			intro: 'Describe the critter you want.',
 			ideas: [
-				'A long-necked dinosaur with four sturdy legs and a swinging tail',
-				'A crab with six legs that walks sideways and has two big claws',
+				'A long-necked dinosaur with a swinging tail',
+				'A crab with six legs and two big claws',
 				'A small frog with strong back legs that is built for jumping'
 			],
-			hint: 'It starts on the course you have open now. You cannot choose its name or main colour.'
+			hint: 'It starts on the open course. Its name and main colour are automatic.'
 		},
 		brain: {
 			intro: 'Your AI teaches this critter to get as far as it can on this course.',
@@ -59,10 +59,10 @@
 	{#if kind !== 'brain'}{@render wishing()}{/if}
 	<button class="copy" onclick={() => oncopy(prompt)} data-testid="copy-prompt">Copy prompt</button>
 	<p class="hint">
-		Give it to an assistant that can run code, such as Claude Code or Codex. {current.hint}
+		Give it to an AI that can run code, like Claude Code or Codex. {current.hint}
 	</p>
 	<p class="hint" data-testid="safety">
-		<strong>Stay safe:</strong> your AI will run our
+		<strong>Stay safe:</strong> it runs our
 		<a
 			href="https://github.com/MKaandorp/critter-circuit"
 			target="_blank"
@@ -174,8 +174,10 @@
 		overflow-wrap: anywhere;
 	}
 	.hint {
+		margin: 4px 0 6px;
 		opacity: 0.7;
 		font-size: 12px;
+		line-height: 1.35;
 	}
 	.hint a {
 		color: inherit;
